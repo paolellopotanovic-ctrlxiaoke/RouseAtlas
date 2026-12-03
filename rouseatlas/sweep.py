@@ -1,6 +1,7 @@
 """Launch declared experiment cells across Tasks 1, 2, and 3 with paired schedules."""
 
 import argparse
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -11,6 +12,7 @@ from .cli import infer_surface_dim
 from .data import manifest
 from .matrix import cells
 from .model import Config, EnsemblePosterior
+from .release import TABLES, release_root, release_routes
 
 
 def choose_width(cell, target, tolerance, surface_dim=0):
@@ -48,7 +50,11 @@ def choose_width(cell, target, tolerance, surface_dim=0):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--manifest", required=True, type=Path)
+    data = p.add_mutually_exclusive_group(required=True)
+    data.add_argument("--manifest", type=Path)
+    data.add_argument("--release-root", type=Path)
+    p.add_argument("--dataset-variant", choices=tuple(TABLES), default="controlled")
+    p.add_argument("--dry-run", action="store_true")
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--seeds", nargs="+", type=int, default=[2026, 2027, 2028])
     p.add_argument("--cells", nargs="+", required=True)
@@ -66,6 +72,7 @@ def main():
     p.add_argument("--warmup-steps", type=int, default=10)
     p.add_argument("--patience", type=int, default=5)
     p.add_argument("--valid-every", type=int, default=50)
+    p.add_argument("--init-checkpoint", type=Path)
     args = p.parse_args()
     if args.target_params is not None and args.target_params < 1:
         p.error("target-params must be positive")
@@ -75,11 +82,45 @@ def main():
     ]
     if len(selected) != len(wanted):
         raise ValueError("Unknown experiment cell")
-    train_rows = [r for r in manifest(args.manifest) if r["split"] == "train"]
+    if args.release_root:
+        if args.suite != "controlled":
+            p.error("The V4.5 release routes cover the controlled suite")
+        routes = release_routes(args.release_root, args.dataset_variant)
+        if not wanted <= routes.keys():
+            p.error("Some cells have no route in this release variant")
+    else:
+        if (
+            args.dataset_variant != "controlled"
+            or release_root(args.manifest) is not None
+            or "NORMALIZED_DATA_v2" in args.manifest.resolve().parts
+        ):
+            p.error("Use --release-root for V4.5 data")
+        routes = {c.record()["id"]: (args.manifest, c.kobs, False) for c in selected}
+    if args.dry_run:
+        for key, (path, kobs, fixed) in routes.items():
+            if key in wanted:
+                print(
+                    json.dumps(
+                        dict(
+                            cell=key,
+                            manifest=str(path),
+                            kobs=kobs,
+                            fixed_steps=fixed,
+                            steps=args.steps,
+                            seeds=args.seeds,
+                        )
+                    )
+                )
+        return
+    train_sets = {}
     args.out.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, "-m", "rouseatlas.cli"]
     for c in selected:
         key = c.record()["id"]
+        path, kobs, fixed_steps = routes[key]
+        if path not in train_sets:
+            train_sets[path] = [r for r in manifest(path) if r["split"] == "train"]
+        train_rows = train_sets[path]
         eff_surf = (
             infer_surface_dim(train_rows, c, args.surface_dim)
             if train_rows
@@ -94,7 +135,7 @@ def main():
             folder = args.out / f"{key}-{seed}"
             common = [
                 "--manifest",
-                str(args.manifest),
+                str(path),
                 "--device",
                 args.device,
                 "--slots",
@@ -128,7 +169,15 @@ def main():
                     key,
                     "--width",
                     str(width),
+                    "--kobs",
+                    str(kobs),
                 ]
+                + (["--fixed-steps"] if fixed_steps else [])
+                + (
+                    ["--init-checkpoint", str(args.init_checkpoint)]
+                    if args.init_checkpoint
+                    else []
+                )
                 + common,
                 check=True,
             )

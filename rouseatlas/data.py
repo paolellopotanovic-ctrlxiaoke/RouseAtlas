@@ -6,9 +6,14 @@ from pathlib import Path
 import numpy as np
 import torch
 
+from .release import release_root
+
 
 def manifest(path):
-    path = Path(path)
+    path = Path(path).resolve()
+    if "NORMALIZED_DATA_v2" in path.parts:
+        raise ValueError("Use ROUSEATLAS_V45 for RouseAtlas experiments")
+    root = release_root(path)
     with path.open() as stream:
         rows = list(csv.DictReader(stream))
     assignments = {}
@@ -22,6 +27,8 @@ def manifest(path):
         ):
             raise ValueError("Invalid or cross-split homology group")
         row["path"] = (path.parent / row["path"]).resolve()
+        if root is not None and not row["path"].is_relative_to(root):
+            raise ValueError("Sample path escapes ROUSEATLAS_V45")
         if row["path"] in paths:
             raise ValueError("Duplicate source path")
         paths.add(row["path"])
@@ -101,7 +108,7 @@ def load(path, device, task=1):
     if (
         s["frame_id"].unique().numel() != frames
         or s["source_ff_id"].ndim
-        or not 0 <= int(s["source_ff_id"]) < 4
+        or not 0 <= int(s["source_ff_id"]) <= 4
     ):
         raise ValueError("Duplicate frames or invalid force field")
     role = s["role"]
@@ -130,6 +137,7 @@ def load(path, device, task=1):
             raise ValueError("Invalid frame correlation matrix")
     region = s["region_id"]
     bb = None
+    raw_bb = None
     if "bb_ncaco" in s:
         from .context import observed_backbone
 
@@ -165,8 +173,13 @@ def load(path, device, task=1):
             if wrong_ref.shape != (n, 3) or not wrong_ref[region > 0].isfinite().all():
                 raise ValueError("Invalid mismatched domain reference")
             s["mismatched_template"] = domain_templates(wrong_ref, region, bool(flag))
-        if bb is not None:
-            ca, bb = align_target_frames(ca, region, s["template"], mask, bb=bb)
+        if raw_bb is not None:
+            ca_aligned, raw_bb = align_target_frames(
+                ca, region, s["template"], mask, bb=raw_bb
+            )
+            if bb is not None and bool(s["has_valid_bb"].item()):
+                bb = raw_bb.clone()
+            ca = ca_aligned
         else:
             ca = align_target_frames(ca, region, s["template"], mask)
         if "dom_surf_feat" in s or "has_surf_mask" in s:
@@ -188,6 +201,8 @@ def load(path, device, task=1):
             s["has_surf_mask"] = allowed
     if bb is not None:
         s["bb_ncaco"] = bb
+    if raw_bb is not None and raw_bb.abs().max().item() > 0.0:
+        s["bb_stage0"] = raw_bb
     s["ca"] = ca
     return s
 

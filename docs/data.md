@@ -6,7 +6,7 @@
 | --- | --- |
 | `seq_target` / `seq_known_mask` / `region_id` | `int64 [L]`，词表 `ACDEFGHIKLMNPQRSTVWY`；`bool [L]`；`int64 [L]`（`L ≥ 4`）。`0` 表示目标 IDR，正整数表示独立折叠结构域。任务 1 要求全链 `seq_known_mask=True`；任务 2 允许未知位点（若全 `True` 则自动将 `region_id == 0` 标为待预测未知序列）；任务 3 要求同时含折叠域（`region_id > 0` 且序列已知）与目标 IDR（`region_id == 0`）。 |
 | `ca` / `ca_mask` | `float32 [T,L,3]` / `bool [T,L]`。无效观测在构建经验矩前屏蔽。生成槽位块（角色 1）和独立统计监督块（角色 2）需要完整有效坐标。 |
-| `source_ff_id` | 整数标量，`0` CALVADOS2 / AF-CALVADOS，`1` Mpipi，`2` AA_MD（如 DESRES / idpGAN 全原子 MD），`3` WetLab_PED。 |
+| `source_ff_id` | 整数标量，`0` CALVADOS2 / AF-CALVADOS，`1` Mpipi，`2` AA_MD（如 ATLAS / BioEmu / DESRES 全原子 MD），`3` WetLab_PED，`4` AlphaFlex 生成构象（中性来源条件，兼容旧检查点）。 |
 | `weights` | `float32 [T]` 正权重，所选观测块或目标块内重新归一化。 |
 | `role` / `block` / `frame_id` | 整数 `[T]`。角色 `0` 用作条件观测候选池，`1` 提取干净生成槽位，`2` 独立估计监督统计。每个连续轨迹块必须具有唯一角色，`frame_id` 在文件内唯一。 |
 | `rho` | 可选 `float32 [T,T]` 对称半正定帧间自相关矩阵，用于加权方差监督的集中度（$\lambda = w^\top \rho w$）修正；缺省采用去相关独立帧假设。 |

@@ -94,7 +94,11 @@ class LegacyPosterior(nn.Module):
         node, pair = observation
         n = seq.numel()
         pos = torch.arange(n, device=seq.device)
-        h = self.seq(seq) + (self.source(source) if source is not None else 0)
+        h = self.seq(seq) + (
+            self.source(source.clamp(max=3)) * (source != 4)
+            if source is not None
+            else 0
+        )
         anchor = self.obs(node)
         zanchor = self.pairs(pair)
         z = self.sep((pos[:, None] - pos).abs().float().log1p()[..., None])

@@ -22,12 +22,44 @@ def nnpu(logits, labels, prior, beta=10.0):
     return prior * F.softplus(-positive).mean() + F.softplus(risk, beta=beta)
 
 
+def family_regression_metrics(predictions, labels, groups, seed):
+    """Weight ALBATROSS families equally and resample whole families."""
+    import numpy as np
+
+    unique, indices = np.unique(groups, return_inverse=True)
+    observed = np.isfinite(labels)
+    shape = (len(unique), labels.shape[1])
+    sums = np.zeros(shape, dtype=float)
+    counts = np.zeros(shape, dtype=np.int64)
+    np.add.at(sums, indices, np.where(observed, np.abs(predictions - labels), 0.0))
+    np.add.at(counts, indices, observed)
+    rng = np.random.default_rng(seed % (2**64))
+    metrics = []
+    for total, count in zip(sums.T, counts.T):
+        values = total[count > 0] / count[count > 0]
+        interval = None
+        if len(values) > 1:
+            samples = values[rng.integers(len(values), size=(2000, len(values)))].mean(
+                axis=1
+            )
+            interval = np.quantile(samples, [0.025, 0.975]).tolist()
+        metrics.append(
+            {
+                "groups": len(values),
+                "macro_mae": float(values.mean()) if len(values) else None,
+                "bootstrap_ci95": interval,
+            }
+        )
+    return metrics
+
+
 def run_probe(model, rows, task, prior, kobs, slots, epochs, seed, patience=10):
     import numpy as np
 
     model.requires_grad_(False).eval()
     device = next(model.parameters()).device
     sets = {}
+    test_groups = []
     for row in rows:
         with np.load(row["path"], allow_pickle=False) as archive:
             seq = torch.as_tensor(archive["seq_target"], device=device)
@@ -41,7 +73,7 @@ def run_probe(model, rows, task, prior, kobs, slots, epochs, seed, patience=10):
             source = None
             if "source_ff_id" in archive:
                 value = int(archive["source_ff_id"].item())
-                if not 0 <= value < 4:
+                if not 0 <= value <= 4:
                     raise ValueError("Unknown source")
                 source = torch.tensor(value, device=device)
             labels = torch.as_tensor(archive[task]).float()
@@ -65,6 +97,8 @@ def run_probe(model, rows, task, prior, kobs, slots, epochs, seed, patience=10):
         if task == "albatross":
             embedding = embedding.mean(0, keepdim=True)
             labels = labels.reshape(1, -1)
+            if row["split"] == "test":
+                test_groups.append(row.get("group", str(row["path"])))
         else:
             labels = labels.reshape(-1, 1)
             if not ((labels == -1) | (labels == 0) | (labels == 1)).all():
@@ -121,7 +155,10 @@ def run_probe(model, rows, task, prior, kobs, slots, epochs, seed, patience=10):
                     if b.isfinite().any()
                     else None
                     for a, b in zip(pred.T, y.T)
-                ]
+                ],
+                "family_metrics_per_target": family_regression_metrics(
+                    pred.numpy(), y.numpy(), test_groups, seed
+                ),
             }
         else:
             result = {

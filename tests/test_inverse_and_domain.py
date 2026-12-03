@@ -362,3 +362,54 @@ class InverseAndDomainSuite(unittest.TestCase):
             restored_model.load_state_dict(ckpt["model"])
             _, probe_metrics = run_probe(restored_model, rows, "albatross", None, 4, 2, 2, 7)
             self.assertEqual(len(probe_metrics["mae_per_target"]), 2)
+            self.assertEqual(len(probe_metrics["family_metrics_per_target"]), 2)
+
+    def test_v45_stage0_backbone_saxs_and_longchain_roster(self):
+        from rouseatlas.expand import compute_blocks
+        from rouseatlas.saxs import debye, fit_curve
+
+        repo_root = Path(__file__).resolve().parents[1]
+        with (repo_root / "experiments/longchain_1912.tsv").open() as f:
+            lc_rows = list(csv.DictReader(f, delimiter="\t"))
+        self.assertEqual(len(lc_rows), 1912)
+        self.assertEqual(len({r["record_id"] for r in lc_rows}), 1912)
+
+        # Verify 1000-frame S01 block splitter guarantees >=64 obs frames and guard separation.
+        fake_xyz = np.cumsum(np.random.default_rng(3).normal(size=(1000, 24, 3)), axis=1).astype("f4")
+        layouts, tau, ess = compute_blocks(fake_xyz)
+        self.assertEqual(len(layouts), 2)
+        self.assertEqual(len(layouts[0][0]), 64)
+        self.assertGreater(tau, 0.0)
+        self.assertGreater(ess, 0.0)
+
+        # Verify Debye SAXS forward and weighted fit.
+        q = np.linspace(0.01, 0.25, 20)
+        curve = debye(fake_xyz[:8], q)
+        fitted = fit_curve(curve, 2.5 * curve + 0.1, np.full_like(q, 0.05))
+        self.assertAlmostEqual(fitted["scale"], 2.5, places=4)
+        self.assertLess(fitted["reduced_chi2"], 1e-8)
+
+        # Verify source_ff_id=4 (AlphaFlex) keeps bb_obs zero while enabling Stage-0 output supervision.
+        with tempfile.TemporaryDirectory() as tmp:
+            t3_dir = Path(tmp) / "af_stage0"
+            demo(t3_dir, task=3)
+            p = t3_dir / "walk-0.npz"
+            with np.load(p) as z:
+                raw = dict(z)
+            raw["source_ff_id"] = np.array(4)
+            raw["has_real_bb"] = np.array(False)
+            np.savez(p, **raw)
+            s = load(p, "cpu", task=3)
+            self.assertFalse(bool(s["has_valid_bb"]))
+            self.assertIn("bb_stage0", s)
+            m = EnsemblePosterior(Config(width=16, core=1, loops=1, sequence="BFN", backbone=True, surface_dim=6))
+            # Strict mode: no gradient to bb_quat on source_ff_id=4.
+            m.zero_grad(set_to_none=True)
+            loss(m, s, kobs=4, slots=2, seed=5, context_mode="domain_surface", backbone_stage0=False).backward()
+            self.assertIsNone(m.bb_quat.weight.grad)
+            # Stage-0 mode: output-only supervision trains bb_quat while input bb_obs stays zero!
+            m.zero_grad(set_to_none=True)
+            loss(m, s, kobs=4, slots=2, seed=5, context_mode="domain_surface", backbone_stage0=True).backward()
+            self.assertIsNotNone(m.bb_quat.weight.grad)
+            self.assertGreater(m.bb_quat.weight.grad.abs().max().item(), 0.0)
+            self.assertEqual(m.bb_obs_node.weight.grad.abs().max().item(), 0.0)

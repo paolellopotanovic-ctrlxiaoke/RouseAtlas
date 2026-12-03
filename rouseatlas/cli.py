@@ -13,6 +13,7 @@ from .legacy import LegacyPosterior
 from .matrix import cells
 from .model import Config, EnsemblePosterior
 from .probes import run_probe
+from .release import release_root
 from .training import fit
 
 
@@ -54,6 +55,19 @@ def train(args):
     if not train_rows:
         raise ValueError("Empty training split")
     cell = resolve(getattr(args, "task", None), args.suite, args.cell)
+    override = getattr(args, "kobs", None)
+    kobs = cell.kobs if override is None else override
+    root = release_root(args.manifest)
+    if root is not None:
+        relative = Path(args.manifest).resolve().relative_to(root)
+        if relative.parts[0] == "task3_atlas_replicate_roles":
+            if (
+                not getattr(args, "fixed_steps", False)
+                or relative.name != f"manifest_k{kobs}.csv"
+            ):
+                raise ValueError(
+                    "ATLAS pairs require fixed steps and the matching observation manifest"
+                )
     surface_dim = infer_surface_dim(train_rows, cell, args.surface_dim)
     cfg = Config(
         width=args.width,
@@ -66,17 +80,29 @@ def train(args):
         physics=cell.physics,
         surface_dim=surface_dim,
         sequence=cell.sequence,
-        backbone=cell.backbone,
+        backbone=cell.backbone or getattr(args, "backbone_stage0", False),
     )
     seed_all(args.seed)
     model = EnsemblePosterior(cfg).to(args.device)
+    init_ckpt = getattr(args, "init_checkpoint", None)
+    if init_ckpt is not None:
+        prev = torch.load(init_ckpt, map_location=args.device, weights_only=True)
+        own = model.state_dict()
+        compat = {
+            k: v
+            for k, v in prev["model"].items()
+            if k in own and own[k].shape == v.shape
+        }
+        model.load_state_dict(compat, strict=False)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=False)
     config = {
         "cell": cell.record(),
         "config": asdict(cfg),
         "seed": args.seed,
-        "kobs": cell.kobs,
+        "kobs": kobs,
+        "data_release": None if root is None else root.name,
+        "init_checkpoint": None if init_ckpt is None else str(init_ckpt),
         "slots": args.slots,
         "steps": args.steps,
         "parameters": sum(p.numel() for p in model.parameters()),
@@ -137,6 +163,10 @@ def main():
     tr.add_argument("--valid-every", type=int, default=50)
     tr.add_argument("--patience", type=int, default=5)
     tr.add_argument("--steps", type=int, default=100)
+    tr.add_argument("--fixed-steps", action="store_true")
+    tr.add_argument("--kobs", type=int, choices=(0, 1, 4, 8, 16, 64))
+    tr.add_argument("--backbone-stage0", action="store_true")
+    tr.add_argument("--init-checkpoint", type=Path)
     tr.add_argument("--suite", choices=("controlled", "full"), default="controlled")
     tr.add_argument("--cell")
     tr.add_argument("--width", type=int, default=64)
@@ -223,6 +253,17 @@ def main():
             save({"head": head.state_dict(), "metrics": result}, args.out)
             print(json.dumps(result))
         else:
+            root = release_root(args.manifest)
+            manifest_hash = hashlib.sha256(
+                Path(args.manifest).read_bytes()
+            ).hexdigest()
+            if root is not None and (
+                state.get("data_release") != root.name
+                or state["split_hash"] != manifest_hash
+            ):
+                raise ValueError(
+                    "V4.5 evaluation requires the same verified manifest as the checkpoint"
+                )
             selected = [r for r in rows if r["split"] == args.split]
             if set(state["training_groups"]) & {r["group"] for r in selected}:
                 raise ValueError("Evaluation group seen during pretraining")
@@ -259,13 +300,10 @@ def main():
                     s["frame_id"].tolist(),
                     s["role"].tolist(),
                 ]
-                split_hash = hashlib.sha256(
-                    Path(args.manifest).read_bytes()
-                ).hexdigest()
                 stamp = {
                     "cell_id": state["cell"]["id"],
                     "task": task,
-                    "split_hash": split_hash,
+                    "split_hash": manifest_hash,
                     "seed": args.seed,
                     "train_tokens": state["train_tokens"],
                     "slots": args.slots,

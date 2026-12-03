@@ -311,7 +311,7 @@ class EnsemblePosterior(nn.Module):
         if self.cfg.sequence != "fixed":
             h = h + self.seq_meta(torch.stack((prec, masked_flag), -1))
         if source is not None:
-            h = h + self.source(source)
+            h = h + self.source(source.clamp(max=3)) * (source != 4)
         if domain is not None:
             h = h + self.domain_node(domain["template"])
             if self.surface is not None and "dom_surf_feat" in domain:

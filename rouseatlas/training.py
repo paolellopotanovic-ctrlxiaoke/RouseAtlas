@@ -35,7 +35,17 @@ def lr_multiplier(step, total, warmup):
 
 
 @torch.no_grad()
-def validate(model, rows, kobs, slots, seed, device, task=1, context_mode="free"):
+def validate(
+    model,
+    rows,
+    kobs,
+    slots,
+    seed,
+    device,
+    task=1,
+    context_mode="free",
+    backbone_stage0=False,
+):
     model.eval()
     values = []
     try:
@@ -51,6 +61,7 @@ def validate(model, rows, kobs, slots, seed, device, task=1, context_mode="free"
                     slots,
                     item_seed,
                     context_mode=context_mode,
+                    backbone_stage0=backbone_stage0,
                 ).item()
             )
     finally:
@@ -62,7 +73,9 @@ def validate(model, rows, kobs, slots, seed, device, task=1, context_mode="free"
 
 
 def fit(model, train_rows, valid_rows, args, config, save):
-    if not valid_rows:
+    fixed_steps = getattr(args, "fixed_steps", False)
+    backbone_stage0 = getattr(args, "backbone_stage0", False)
+    if not valid_rows and not fixed_steps:
         raise ValueError("A validation split is required for checkpoint selection")
     task = config["cell"]["task"]
     context_mode = config["cell"]["context"]
@@ -85,6 +98,8 @@ def fit(model, train_rows, valid_rows, args, config, save):
         warmup_steps=min(args.warmup_steps, args.steps),
         patience=args.patience,
         valid_every=args.valid_every,
+        checkpoint_selection="final_step" if fixed_steps else "validation",
+        backbone_stage0=backbone_stage0,
         training_groups=sorted({r["group"] for r in train_rows}),
         split_hash=hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest(),
     )
@@ -115,6 +130,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
                 args.slots,
                 seed,
                 context_mode=context_mode,
+                backbone_stage0=backbone_stage0,
             )
             if not torch.isfinite(obj):
                 raise FloatingPointError("Nonfinite training objective")
@@ -136,7 +152,11 @@ def fit(model, train_rows, valid_rows, args, config, save):
             train_tokens=tokens,
             train_schedule=schedule.hexdigest(),
         )
-        if step % args.valid_every == 0 or step == args.steps:
+        if fixed_steps:
+            if step == args.steps:
+                config.update(best_step=step)
+                save(dict(model=model.state_dict(), **config), out / "model.pt")
+        elif step % args.valid_every == 0 or step == args.steps:
             metrics["val_loss"] = validate(
                 model,
                 valid_rows,
@@ -146,6 +166,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
                 args.device,
                 task=task,
                 context_mode=context_mode,
+                backbone_stage0=backbone_stage0,
             )
             if metrics["val_loss"] < best:
                 best = metrics["val_loss"]

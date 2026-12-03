@@ -166,7 +166,7 @@ def targets(s, ids):
     return mean, variance / (1 - lam).clamp_min(1e-7), bool(1 - lam > 1e-6)
 
 
-def loss(model, s, kobs, slots, seed, context_mode="free"):
+def loss(model, s, kobs, slots, seed, context_mode="free", backbone_stage0=False):
     rng = torch.Generator().manual_seed(seed)
     input_known, eval_unk, dom, eff_kobs = resolve_context(s, context_mode, kobs)
     req_kobs = (
@@ -188,9 +188,18 @@ def loss(model, s, kobs, slots, seed, context_mode="free"):
         rot = rotations(len(x), x.device)
         x = x @ rot
     bb_true = None
-    if model.cfg.backbone and "bb_ncaco" in s and bool(s.get("has_valid_bb", False)):
-        bb_sel = s["bb_ncaco"][selected] - s["ca"][selected].mean(1, keepdim=True)[:, :, None, :]
-        bb_true = bb_sel @ rot[:, None, :, :] if rot is not None else bb_sel
+    if model.cfg.backbone:
+        bb_src = None
+        if "bb_ncaco" in s and bool(s.get("has_valid_bb", False)):
+            bb_src = s["bb_ncaco"]
+        elif backbone_stage0 and "bb_stage0" in s:
+            bb_src = s["bb_stage0"]
+        if bb_src is not None:
+            bb_sel = (
+                bb_src[selected]
+                - s["ca"][selected].mean(1, keepdim=True)[:, :, None, :]
+            )
+            bb_true = bb_sel @ rot[:, None, :, :] if rot is not None else bb_sel
     t = torch.rand((), device=x.device)
     angle = t * math.pi / 2
     xt = angle.sin() * x + angle.cos() * noise_like(x, model.cfg.prior)
