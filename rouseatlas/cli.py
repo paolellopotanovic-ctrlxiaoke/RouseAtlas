@@ -2,24 +2,38 @@ import argparse
 import hashlib
 import json
 import random
-import time
 from dataclasses import asdict, replace
 from pathlib import Path
 
 import torch
 
 from .data import demo, load, manifest
-from .engine import evaluate, loss
+from .engine import evaluate
+from .legacy import LegacyPosterior
 from .matrix import cells
 from .model import Config, EnsemblePosterior
 from .probes import run_probe
+from .training import fit
 
 
 def resolve(task, suite, cell_id):
-    for cell in cells(task, suite):
-        if cell_id is None or cell.record()["id"] == cell_id:
-            return cell
+    tasks = (1, 2, 3) if task is None else (task,)
+    for t in tasks:
+        for cell in cells(t, suite):
+            if cell_id is None or cell.record()["id"] == cell_id:
+                return cell
     raise ValueError(f"Unknown experiment cell {cell_id}")
+
+
+def infer_surface_dim(rows, cell, explicit_dim):
+    if explicit_dim > 0 or cell.context not in {"domain_surface", "sparse_hint"}:
+        return explicit_dim
+    import numpy as np
+
+    with np.load(rows[0]["path"], allow_pickle=False) as archive:
+        if "dom_surf_feat" in archive and archive["dom_surf_feat"].ndim == 2:
+            return int(archive["dom_surf_feat"].shape[1])
+    return 0
 
 
 def save(value, path):
@@ -39,7 +53,8 @@ def train(args):
     train_rows = [r for r in rows if r["split"] == "train"]
     if not train_rows:
         raise ValueError("Empty training split")
-    cell = resolve(1, args.suite, args.cell)
+    cell = resolve(getattr(args, "task", None), args.suite, args.cell)
+    surface_dim = infer_surface_dim(train_rows, cell, args.surface_dim)
     cfg = Config(
         width=args.width,
         core=cell.core,
@@ -49,10 +64,12 @@ def train(args):
         level=cell.level,
         communicate=cell.topology == "C",
         physics=cell.physics,
+        surface_dim=surface_dim,
+        sequence=cell.sequence,
+        backbone=cell.backbone,
     )
     seed_all(args.seed)
     model = EnsemblePosterior(cfg).to(args.device)
-    optim = torch.optim.AdamW(model.parameters(), lr=args.lr)
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=False)
     config = {
@@ -68,56 +85,14 @@ def train(args):
         "torch_version": str(torch.__version__),
     }
     (out / "run.json").write_text(json.dumps(config, indent=2))
-    start = time.monotonic()
-    train_tokens = 0
-    schedule = hashlib.sha256()
-    for step in range(args.steps):
-        seed = args.seed + step * 1009
-        seed_all(seed)
-        row = random.choice(train_rows)
-        sample = load(row["path"], args.device)
-        train_tokens += sample["seq_target"].numel() * args.slots
-        schedule.update(
-            json.dumps(
-                [
-                    row["group"],
-                    seed,
-                    sample["frame_id"].tolist(),
-                    sample["role"].tolist(),
-                ]
-            ).encode()
-        )
-        objective = loss(model, sample, cell.kobs, args.slots, seed)
-        if not torch.isfinite(objective):
-            raise FloatingPointError("Non-finite objective")
-        optim.zero_grad()
-        objective.backward()
-        norm = torch.nn.utils.clip_grad_norm_(
-            model.parameters(), 1.0, error_if_nonfinite=True
-        )
-        optim.step()
-        with (out / "train.jsonl").open("a") as f:
-            print(
-                json.dumps(
-                    {
-                        "step": step + 1,
-                        "loss": objective.item(),
-                        "gradient_norm": norm.item(),
-                        "example": row["path"].name,
-                        "seed": seed,
-                        "elapsed_s": time.monotonic() - start,
-                    }
-                ),
-                file=f,
-            )
-    config.update(
-        training_groups=sorted({r["group"] for r in train_rows}),
-        train_tokens=train_tokens,
-        train_schedule=schedule.hexdigest(),
-        split_hash=hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest(),
+    fit(
+        model,
+        train_rows,
+        [r for r in rows if r["split"] == "valid"],
+        args,
+        config,
+        save,
     )
-    (out / "run.json").write_text(json.dumps(config, indent=2))
-    save(dict(model=model.state_dict(), **config), out / "model.pt")
 
 
 def restored(args):
@@ -125,7 +100,12 @@ def restored(args):
     cfg = Config(**state["config"])
     if getattr(args, "loops", None):
         cfg = replace(cfg, loops=args.loops)
-    model = EnsemblePosterior(cfg).to(args.device)
+    cls = (
+        EnsemblePosterior
+        if state.get("architecture_version", 1) == 2
+        else LegacyPosterior
+    )
+    model = cls(cfg).to(args.device)
     model.load_state_dict(state["model"])
     return model.eval(), state
 
@@ -136,6 +116,8 @@ def main():
     matrix = sub.add_parser("matrix")
     matrix.add_argument("--task", type=int, choices=(1, 2, 3), default=1)
     matrix.add_argument("--suite", choices=("controlled", "full"), default="controlled")
+    batch_score = sub.add_parser("score-matrix")
+    batch_score.add_argument("--manifest", required=True)
     audit = sub.add_parser("score")
     audit.add_argument("archive")
     cmp = sub.add_parser("compare")
@@ -145,7 +127,15 @@ def main():
     cmp.add_argument("--tolerance", type=float, default=0.05)
     d = sub.add_parser("demo")
     d.add_argument("folder")
+    d.add_argument("--task", type=int, choices=(1, 2, 3), default=1)
     tr = sub.add_parser("train")
+    tr.add_argument("--task", type=int, choices=(1, 2, 3))
+    tr.add_argument("--surface-dim", type=int, default=0)
+    tr.add_argument("--grad-accum", type=int, default=16)
+    tr.add_argument("--workers", type=int, default=2)
+    tr.add_argument("--warmup-steps", type=int, default=10)
+    tr.add_argument("--valid-every", type=int, default=50)
+    tr.add_argument("--patience", type=int, default=5)
     tr.add_argument("--steps", type=int, default=100)
     tr.add_argument("--suite", choices=("controlled", "full"), default="controlled")
     tr.add_argument("--cell")
@@ -156,11 +146,13 @@ def main():
     ev.add_argument("--split", choices=("valid", "test"), default="test")
     ev.add_argument("--nfe", type=int, default=32)
     ev.add_argument("--loops", type=int)
+    ev.add_argument("--dump-dir", type=Path)
     pr = sub.add_parser("probe")
     pr.add_argument(
         "--task", choices=("albatross", "joint_protected_v1"), required=True
     )
     pr.add_argument("--prior", type=float)
+    pr.add_argument("--patience", type=int, default=10)
     pr.add_argument("--epochs", type=int, default=100)
     pr.add_argument("--out", required=True)
     for parser in (ev, pr):
@@ -173,13 +165,29 @@ def main():
             "--device", default="cuda" if torch.cuda.is_available() else "cpu"
         )
     args = p.parse_args()
-    for field in ("slots", "steps", "epochs", "width", "loops"):
+    for field in (
+        "slots",
+        "steps",
+        "epochs",
+        "width",
+        "loops",
+        "grad_accum",
+        "valid_every",
+        "patience",
+    ):
         value = getattr(args, field, None)
         if value is not None and value < 1:
             p.error(f"{field} must be positive")
+    if args.cmd == "train" and (args.workers < 0 or args.warmup_steps < 0):
+        p.error("workers and warmup steps must be nonnegative")
     if args.cmd == "matrix":
         for c in cells(args.task, args.suite):
             print(json.dumps(c.record()))
+    elif args.cmd == "score-matrix":
+        from .audit import score_matrix
+
+        for row in score_matrix(args.manifest):
+            print(json.dumps(row))
     elif args.cmd == "score":
         from .audit import score_archive
 
@@ -189,7 +197,7 @@ def main():
 
         print(json.dumps(compare(args.first, args.second, args.metric, args.tolerance)))
     elif args.cmd == "demo":
-        demo(args.folder)
+        demo(args.folder, task=args.task)
     elif args.cmd == "train":
         train(args)
     else:
@@ -210,6 +218,7 @@ def main():
                 args.slots,
                 args.epochs,
                 args.seed,
+                args.patience,
             )
             save({"head": head.state_dict(), "metrics": result}, args.out)
             print(json.dumps(result))
@@ -219,11 +228,30 @@ def main():
                 raise ValueError("Evaluation group seen during pretraining")
             if not selected:
                 raise ValueError("Empty evaluation split")
+            task = state["cell"].get("task", 1)
+            context_mode = state["cell"].get("context", "free")
+            topology = state["cell"].get("topology", "C")
+            if args.dump_dir is not None:
+                args.dump_dir.mkdir(parents=True, exist_ok=True)
             for i, row in enumerate(selected):
                 seed_all(args.seed + i)
-                s = load(row["path"], args.device)
+                s = load(row["path"], args.device, task=task)
+                dump_path = (
+                    None
+                    if args.dump_dir is None
+                    else (args.dump_dir / row["path"].name)
+                )
                 metrics = evaluate(
-                    model, s, state["kobs"], args.slots, args.nfe, args.seed + i
+                    model,
+                    s,
+                    state["kobs"],
+                    args.slots,
+                    args.nfe,
+                    args.seed + i,
+                    context_mode=context_mode,
+                    topology=topology,
+                    dump_archive=dump_path,
+                    cell_id=state["cell"]["id"],
                 )
                 payload = [
                     state["train_schedule"],
@@ -236,7 +264,7 @@ def main():
                 ).hexdigest()
                 stamp = {
                     "cell_id": state["cell"]["id"],
-                    "task": 1,
+                    "task": task,
                     "split_hash": split_hash,
                     "seed": args.seed,
                     "train_tokens": state["train_tokens"],

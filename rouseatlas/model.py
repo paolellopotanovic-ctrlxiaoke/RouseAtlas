@@ -1,4 +1,4 @@
-"""Conditional structural posterior for a single, supplied protein sequence."""
+"""Unified sequence-ensemble posterior supporting fixed, BFN, MDLM, AR, and 4-atom backbones."""
 
 import math
 from dataclasses import dataclass
@@ -6,7 +6,9 @@ from dataclasses import dataclass
 import torch
 from torch import nn
 from torch.nn import functional as F
+from torch.utils.checkpoint import checkpoint
 
+from .context import RigidDomains, reconstruct_backbone
 from .geometry import center
 
 ALPHABET = "ACDEFGHIKLMNPQRSTVWY"
@@ -22,6 +24,9 @@ class Config:
     level: str = "cov"
     communicate: bool = False
     physics: bool = True
+    surface_dim: int = 0
+    sequence: str = "fixed"
+    backbone: bool = False
 
 
 class Attention(nn.Module):
@@ -102,127 +107,305 @@ class Block(nn.Module):
         return h, z + a[3] * self.pair(u[:, None] * v[None, :])
 
 
+class CausalARDecoder(nn.Module):
+    """Transitive-leak-free causal sequence decoder over trunk context h."""
+
+    def __init__(self, width):
+        super().__init__()
+        self.tok = nn.Embedding(21, width)
+        self.ctx_proj = nn.Linear(width, width)
+        self.q = nn.Linear(width, width)
+        self.kv = nn.Linear(width, 2 * width)
+        self.norm1 = nn.RMSNorm(width)
+        self.norm2 = nn.RMSNorm(width)
+        self.ffn = nn.Sequential(nn.Linear(width, 2 * width), nn.SiLU(), nn.Linear(2 * width, width))
+        self.head = nn.Linear(width, 20)
+
+    def forward(self, h_ctx, tokens, known_mask):
+        n, d = h_ctx.shape
+        # Topological generation order: known domain tokens have rank 0; unknown IDR tokens have 1..K.
+        ranks = torch.zeros(n, dtype=torch.long, device=h_ctx.device)
+        unk = ~known_mask
+        ranks[unk] = torch.arange(1, int(unk.sum().item()) + 1, device=h_ctx.device)
+        # Strict DAG mask: rank-0 sees only rank-0; rank r > 0 sees strictly rank < r.
+        allow = torch.where(
+            ranks[:, None] == 0,
+            ranks[None, :] == 0,
+            ranks[None, :] < ranks[:, None],
+        )
+        # Queries use only target-blind trunk context h_ctx; keys/values carry token identities.
+        q_in = self.norm1(self.ctx_proj(h_ctx))
+        kv_in = self.norm1(h_ctx + self.tok(tokens.clamp(0, 20)))
+        q = self.q(q_in).reshape(1, n, 4, d // 4).transpose(1, 2)
+        k, v = self.kv(kv_in).reshape(1, n, 2, 4, d // 4).unbind(2)
+        k, v = k.transpose(1, 2), v.transpose(1, 2)
+        # Ensure every row has at least one valid key via a learned BOS key/value at slot 0.
+        bos_kv = self.tok.weight[20].reshape(1, 1, 4, d // 4).transpose(1, 2).to(q.dtype)
+        k = torch.cat((bos_kv, k), dim=2)
+        v = torch.cat((bos_kv, v), dim=2)
+        mask = torch.cat(( torch.ones(n, 1, dtype=torch.bool, device=q.device), allow ), dim=1)
+        attn = F.scaled_dot_product_attention(q, k, v, attn_mask=mask[None, None])
+        x = q_in + attn[0].transpose(0, 1).reshape(n, d)
+        x = x + self.ffn(self.norm2(x))
+        return self.head(x)
+
+
+# q, CALVADOS2 lambda, sigma (nm), from KULL-Centre/_2024_Cao_CALVADOSCOM,
+# src/residues_pub.csv. Keep its published values, including the Arg parameter.
+RESIDUE_PARAMETERS = (
+    (0.0, 0.274329796904035, 0.504),  # A
+    (0.0, 0.561543509914178, 0.548),  # C
+    (-1.0, 0.0416040480605567, 0.558),  # D
+    (-1.0, 0.0006935460962935, 0.592),  # E
+    (0.0, 0.867235898206298, 0.636),  # F
+    (0.0, 0.70588437336664, 0.45),  # G
+    (0.0, 0.466366729055799, 0.608),  # H
+    (0.0, 0.542362361067189, 0.618),  # I
+    (1.0, 0.179021173899058, 0.636),  # K
+    (0.0, 0.644000500778223, 0.618),  # L
+    (0.0, 0.53084811343375, 0.618),  # M
+    (0.0, 0.425585900978771, 0.568),  # N
+    (0.0, 0.359312657636464, 0.556),  # P
+    (0.0, 0.393431855105604, 0.602),  # Q
+    (1.0, 0.730762476751717, 0.656),  # R
+    (0.0, 0.462541681161154, 0.518),  # S
+    (0.0, 0.371316297627396, 0.562),  # T
+    (0.0, 0.208376960817448, 0.586),  # V
+    (0.0, 0.989376474037164, 0.678),  # W
+    (0.0, 0.977461144934346, 0.646),  # Y
+)
+
+
+def physical_field(probabilities, props):
+    with torch.autocast(probabilities.device.type, enabled=False):
+        charge, stickiness, size = (probabilities.float() @ props.float()).unbind(-1)
+        pos = torch.arange(len(charge), device=charge.device)
+        ell = 3.8 * (pos[:, None] - pos).abs().clamp_min(1).float().sqrt()
+        return torch.stack(
+            (
+                charge[:, None] * charge / ell,
+                (stickiness[:, None] + stickiness) / ell,
+                size[:, None] + size,
+            ),
+            -1,
+        )
+
+
+def polymer_descriptors(probabilities, props):
+    """Exact off-diagonal expected SCD and SHD descriptors on (Delta^19)^L."""
+    with torch.autocast(probabilities.device.type, enabled=False):
+        charge, stickiness, _ = (probabilities.float() @ props.float()).unbind(-1)
+        n = len(charge)
+        if n < 2:
+            return charge.new_zeros(2)
+        i, j = torch.triu_indices(n, n, offset=1, device=charge.device)
+        sep = (j - i).float()
+        scd = (charge[i] * charge[j] * sep.sqrt()).sum() / n
+        shd = ((stickiness[i] + stickiness[j]) / sep).sum() / n
+        return torch.stack((scd, shd))
+
+
 class EnsemblePosterior(nn.Module):
     def __init__(self, cfg):
         super().__init__()
         if cfg.width % 8 or min(cfg.core, cfg.loops) < 1:
-            raise ValueError(
-                "width must be divisible by 8; core and loops must be positive"
-            )
+            raise ValueError("Invalid width or recycling depth")
+        if cfg.sequence not in {"fixed", "BFN", "MDLM", "AR"}:
+            raise ValueError(f"Unsupported sequence mode {cfg.sequence}")
         self.cfg = cfg
         d = cfg.width
-        self.seq = nn.Embedding(20, d)
+        self.seq = nn.Linear(20, d, bias=False)
         self.source = nn.Embedding(4, d)
         self.obs = nn.Linear(6, d)
         self.pairs = nn.Linear(60, d)
         self.sep = nn.Linear(1, d)
         self.phys = nn.Linear(3, d, bias=False)
-        self.register_buffer(
-            "props",
-            torch.tensor(
-                [
-                    [float(aa in "KR") - float(aa in "DE"), hyd, volume / 200]
-                    for aa, hyd, volume in zip(
-                        ALPHABET,
-                        [
-                            1.8,
-                            2.5,
-                            -3.5,
-                            -3.5,
-                            2.8,
-                            -0.4,
-                            -3.2,
-                            4.5,
-                            -3.9,
-                            3.8,
-                            1.9,
-                            -3.5,
-                            -1.6,
-                            -3.5,
-                            -4.5,
-                            -0.8,
-                            -0.7,
-                            4.2,
-                            -0.9,
-                            -1.3,
-                        ],
-                        [
-                            88.6,
-                            108.5,
-                            111.1,
-                            138.4,
-                            189.9,
-                            60.1,
-                            153.2,
-                            166.7,
-                            168.6,
-                            166.7,
-                            162.9,
-                            114.1,
-                            112.7,
-                            143.8,
-                            173.4,
-                            89,
-                            116.1,
-                            140,
-                            227.8,
-                            193.6,
-                        ],
-                    )
-                ]
-            ),
-        )
+        self.register_buffer("props", torch.tensor(RESIDUE_PARAMETERS))
         self.blocks = nn.ModuleList(Block(cfg) for _ in range(cfg.core))
+        self.domain_node = nn.Linear(3, d, bias=False)
+        self.hint_pair = nn.Linear(2, d, bias=False)
+        self.rigid = RigidDomains(d)
+        self.surface = (
+            nn.Linear(cfg.surface_dim, d, bias=False) if cfg.surface_dim else None
+        )
+        if cfg.sequence != "fixed":
+            self.seq_meta = nn.Linear(2, d)
+            if cfg.sequence == "AR":
+                self.ar_decoder = CausalARDecoder(d)
+            else:
+                self.seq_head = nn.Sequential(nn.RMSNorm(d), nn.Linear(d, 20))
+        if cfg.backbone:
+            self.bb_obs_node = nn.Linear(5, d, bias=False)
+            self.bb_obs_pair = nn.Linear(1, d, bias=False)
+            self.bb_quat = nn.Linear(d, 4)
         self.local = nn.Linear(17, d)
         self.micro_conv = nn.Conv1d(d, d, 3, padding=1)
         self.clock = nn.Linear(3, 2 * d)
-        self.lowrank = nn.Linear(d, 64)
         self.back = nn.Linear(2 * d, d)
         self.back_pair = nn.Linear(d, d)
-        self.step = nn.Linear(d, 17)
+        self.pair_edge = nn.Linear(d, 3)
+        self.node_edge = nn.Linear(d, 2)
+        self.prior_precision = nn.Parameter(torch.tensor(1.0))
+        self.anchor_strength = nn.Parameter(torch.tensor(0.0))
+        self.disp_scale = nn.Parameter(torch.tensor(4.0))
         self.stats = nn.Sequential(nn.RMSNorm(d), nn.Linear(d, 2), nn.Softplus())
 
-    def forward(self, seq, source, observation, xt, t, return_features=False):
+    def anchor_gate(self, node, pair):
+        mass = pair[..., 59].float()
+        concentration = torch.maximum(node[:, 5, None], node[:, 5]).clamp_min(1e-8)
+        prior = F.softplus(self.prior_precision)
+        return (
+            0.5 * self.anchor_strength.sigmoid() * mass / (mass + prior * concentration)
+        )[..., None]
+
+    def displacements(self, current, micro, z):
+        # Direct pair reads, tile the query axis. No contact threshold on noisy frames.
+        edges = self.pair_edge(z).float()
+        send, receive = self.node_edge(micro).float().unbind(-1)
+
+        def aggregate(query, all_xyz, edge, query_signal, key_signal):
+            delta = all_xyz[:, None] - query[:, :, None]
+            length = delta.square().sum(-1).clamp_min(1e-8).sqrt()
+            bias, radial, signed = edge.unbind(-1)
+            logits = bias + radial * length.log1p() + key_signal[:, None, :]
+            force = signed + query_signal[:, :, None] + key_signal[:, None, :]
+            coeff = logits.softmax(-1) * force / (1 + length)
+            return (coeff[..., None] * delta).sum(-2)
+
+        pieces = []
+        with torch.autocast(current.device.type, enabled=False):
+            for start in range(0, current.size(1), 32):
+                sl = slice(start, start + 32)
+                args = (current[:, sl], current, edges[sl], send[:, sl], receive)
+                if self.training and torch.is_grad_enabled():
+                    pieces.append(checkpoint(aggregate, *args, use_reentrant=False))
+                else:
+                    pieces.append(aggregate(*args))
+        return torch.cat(pieces, 1)
+
+    def forward(
+        self,
+        seq,
+        source,
+        observation,
+        xt,
+        t,
+        return_features=False,
+        domain=None,
+        seq_state=None,
+        bb_obs=None,
+        return_aux=False,
+    ):
         node, pair = observation
-        n = seq.numel()
-        pos = torch.arange(n, device=seq.device)
-        h = self.seq(seq) + self.source(source)
-        anchor = self.obs(node)
+        if seq_state is None:
+            p = F.one_hot(seq, 20).float() if seq.ndim == 1 else seq.float()
+            known_mask = torch.ones(len(p), dtype=torch.bool, device=p.device)
+            prec = torch.ones(len(p), dtype=torch.float32, device=p.device)
+            masked_flag = torch.zeros_like(prec)
+        else:
+            p = seq_state["p_in"].float()
+            known_mask = seq_state["known_mask"]
+            prec = seq_state["precision"].float()
+            masked_flag = seq_state["is_masked"].float()
+        h = self.seq(p)
+        if self.cfg.sequence != "fixed":
+            h = h + self.seq_meta(torch.stack((prec, masked_flag), -1))
+        if source is not None:
+            h = h + self.source(source)
+        if domain is not None:
+            h = h + self.domain_node(domain["template"])
+            if self.surface is not None and "dom_surf_feat" in domain:
+                h = (
+                    h
+                    + self.surface(domain["dom_surf_feat"])
+                    * domain["has_surf_mask"][:, None]
+                )
+        n = len(p)
+        pos = torch.arange(n, device=p.device)
+        h = h + self.obs(node) * (node[:, 4:5] > 0)
+        z_base = self.sep((pos[:, None] - pos).abs().float().log1p()[..., None])
+        if domain is not None and "sparse_hint" in domain:
+            z_base = z_base + self.hint_pair(domain["sparse_hint"])
         zanchor = self.pairs(pair)
-        z = self.sep((pos[:, None] - pos).abs().float().log1p()[..., None])
-        if self.cfg.physics:
-            props = self.props[seq]
-            z = z + self.phys(props[:, None] * props[None, :])
-        gate = pair[..., 59:60] / (pair[..., 59:60] + node[:, 5, None, None] + 1e-6)
-        h = h + anchor * (node[:, 4:5] > 0)
+        if self.cfg.backbone and bb_obs is not None:
+            bb_node, bb_pair = bb_obs
+            h = h + self.bb_obs_node(bb_node)
+            zanchor = zanchor + self.bb_obs_pair(bb_pair)
+        z = z_base
+        if self.cfg.physics and (seq_state is None or self.cfg.sequence == "fixed"):
+            z = z + self.phys(physical_field(p, self.props))
+        elif self.cfg.physics and self.cfg.sequence == "AR":
+            omega = (prec[:, None] * prec[None, :]).sqrt()[..., None]
+            z = z + self.phys(physical_field(p, self.props) * omega)
+        gate = self.anchor_gate(node, pair)
         clock = torch.stack((t, t.sin(), t.cos()))
-        offsets = torch.arange(-8, 9, device=seq.device)
-        ix = pos[:, None] + offsets
+        ix = pos[:, None] + torch.arange(-8, 9, device=p.device)
         valid = (ix >= 0) & (ix < n)
         ix = ix.clamp(0, n - 1)
-        delta = (xt[:, ix] - xt[:, :, None]) * valid[None, :, :, None]
-        lengths = delta.float().square().sum(-1).clamp_min(1e-8).sqrt()
-        local = self.local(lengths.log1p())
+        base = center(xt.float())
+        curr = base
+        micro = None
         outputs = []
-        micro = local
+        aux_outputs = []
+        p_curr = p
+        phys_prev = torch.zeros_like(z)
         for _ in range(self.cfg.loops):
+            with torch.autocast(curr.device.type, enabled=False):
+                delta = (curr[:, ix] - curr[:, :, None]) * valid[None, :, :, None]
+                length = delta.square().sum(-1).clamp_min(1e-8).sqrt()
+            local = self.local(length.log1p())
             if self.cfg.communicate:
-                feedback = self.back(
-                    torch.cat((micro.mean(0), micro.var(0, unbiased=False)), -1)
-                )
+                slot_feat = local if micro is None else micro
+                with torch.autocast(curr.device.type, enabled=False):
+                    pool = torch.cat(
+                        (
+                            slot_feat.float().mean(0),
+                            slot_feat.float().var(0, unbiased=False),
+                        ),
+                        -1,
+                    )
+                feedback = self.back(pool)
                 h = h + feedback
                 z = z + self.back_pair(feedback[:, None] * feedback[None, :])
-            z = (1 - gate) * z + gate * zanchor
+            if self.cfg.physics and seq_state is not None and self.cfg.sequence in {"BFN", "MDLM"}:
+                omega = (prec[:, None] * prec[None, :]).sqrt()[..., None]
+                phys_now = self.phys(physical_field(p_curr, self.props) * omega)
+                z = z + (phys_now - phys_prev)
+                phys_prev = phys_now
+            z = z + gate * (zanchor - z)
             for block in self.blocks:
                 h, z = block(h, z, clock)
-            u, v = self.lowrank(z.mean(1)).chunk(2, -1)
-            weights = (u[:, None] * v[ix]).sum(-1) / math.sqrt(32)
+            seq_logits = None
+            if self.cfg.sequence in {"BFN", "MDLM"}:
+                seq_logits = self.seq_head(h).float()
+                p_curr = torch.where(known_mask[:, None], p, seq_logits.softmax(-1))
+            elif self.cfg.sequence == "AR" and seq_state is not None and "ar_tokens" in seq_state:
+                seq_logits = self.ar_decoder(h, seq_state["ar_tokens"], known_mask).float()
             scale, shift = self.clock(clock).chunk(2, -1)
             micro = F.silu((local + h) * (1 + scale) + shift)
             micro = micro + self.micro_conv(micro.transpose(1, 2)).transpose(1, 2)
-            coeff = self.step(micro) + weights
-            clean = center(xt + (coeff.float().tanh()[..., None] * delta).sum(-2) / 4)
-            outputs.append((clean, self.stats(z).float()))
+            direction = self.displacements(curr, micro, z)
+            with torch.autocast(curr.device.type, enabled=False):
+                angle = t.float() * (math.pi / 2)
+                c_cos = ((1.0 - t.float()) * (math.pi / 2)).sin()
+                c_out = (
+                    c_cos if domain is not None else 2.0 * angle.sin() * c_cos
+                ) * F.softplus(self.disp_scale.float())
+                curr = center(angle.sin() * base + c_out * direction)
+            if domain is not None:
+                curr = self.rigid(
+                    curr,
+                    micro,
+                    domain["template"],
+                    domain["region_id"],
+                    bool(domain["pose_clamped"]),
+                )
+            bb_pred = reconstruct_backbone(curr, self.bb_quat(micro)) if self.cfg.backbone else None
+            outputs.append((curr, self.stats(z).float()))
+            aux_outputs.append({"seq_logits": seq_logits, "bb_coords": bb_pred, "h": h})
         if return_features:
-            return torch.cat((h.float(), micro.float().var(0, unbiased=False)), dim=-1)
+            with torch.autocast(curr.device.type, enabled=False):
+                return torch.cat((h.float(), micro.float().var(0, unbiased=False)), -1)
+        if return_aux:
+            return outputs, aux_outputs
         return outputs

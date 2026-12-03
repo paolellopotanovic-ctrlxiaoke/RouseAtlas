@@ -4,3 +4,4 @@ __pycache__/
 runs/
 *.npz
 *.pt
+.DS_Store

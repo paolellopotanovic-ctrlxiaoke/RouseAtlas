@@ -1,11 +1,14 @@
 """Stage two: probes on frozen, known-sequence representations."""
 
+import hashlib
+from copy import deepcopy
+
 import torch
 from torch.nn import functional as F
 
-from .data import draw, load
-from .engine import observe
 from .geometry import noise_like
+from .metrics import rank_metrics
+from .observations import features
 
 
 def nnpu(logits, labels, prior, beta=10.0):
@@ -19,34 +22,46 @@ def nnpu(logits, labels, prior, beta=10.0):
     return prior * F.softplus(-positive).mean() + F.softplus(risk, beta=beta)
 
 
-def run_probe(model, rows, task, prior, kobs, slots, epochs, seed):
+def run_probe(model, rows, task, prior, kobs, slots, epochs, seed, patience=10):
     import numpy as np
 
     model.requires_grad_(False).eval()
     device = next(model.parameters()).device
     sets = {}
     for row in rows:
-        s = load(row["path"], device)
-        ids, _, _ = draw(
-            s,
-            1 if model.cfg.level == "repeat64" else kobs,
-            slots,
-            torch.Generator().manual_seed(seed),
-        )
-        with torch.no_grad():
-            inputs = noise_like(
-                s["ca"].new_zeros(slots, len(s["seq_target"]), 3), model.cfg.prior
-            )
-            embedding = model(
-                s["seq_target"],
-                s["source_ff_id"],
-                observe(s, ids, model.cfg.level),
-                inputs,
-                inputs.new_tensor(0.0),
-                return_features=True,
-            )
         with np.load(row["path"], allow_pickle=False) as archive:
-            labels = torch.as_tensor(archive[task], device=device).float()
+            seq = torch.as_tensor(archive["seq_target"], device=device)
+            if (
+                seq.dtype != torch.int64
+                or seq.ndim != 1
+                or not len(seq)
+                or not ((seq >= 0) & (seq < 20)).all()
+            ):
+                raise ValueError("Expected nonempty int64 sequence of indices 0..19")
+            source = None
+            if "source_ff_id" in archive:
+                value = int(archive["source_ff_id"].item())
+                if not 0 <= value < 4:
+                    raise ValueError("Unknown source")
+                source = torch.tensor(value, device=device)
+            labels = torch.as_tensor(archive[task]).float()
+        empty = torch.zeros(0, len(seq), 3, device=device)
+        obs = features(
+            empty,
+            seq.new_empty(0, len(seq), dtype=torch.bool),
+            empty.new_empty(0),
+            "none",
+        )
+        digest = hashlib.sha256(seq.cpu().numpy().tobytes()).digest()
+        with (
+            torch.no_grad(),
+            torch.random.fork_rng(devices=[device] if device.type == "cuda" else []),
+        ):
+            torch.manual_seed((seed + int.from_bytes(digest[:8], "little")) % (2**63))
+            inputs = noise_like(empty.new_zeros(slots, len(seq), 3), model.cfg.prior)
+            embedding = model(
+                seq, source, obs, inputs, inputs.new_tensor(0.0), return_features=True
+            ).cpu()
         if task == "albatross":
             embedding = embedding.mean(0, keepdim=True)
             labels = labels.reshape(1, -1)
@@ -63,21 +78,39 @@ def run_probe(model, rows, task, prior, kobs, slots, epochs, seed):
         return torch.cat(x), torch.cat(y)
 
     train, y = stack("train")
-    probe = torch.nn.Linear(train.size(-1), y.size(-1)).to(device)
+    probe = torch.nn.Linear(train.size(-1), y.size(-1)).cpu()
     optimizer = torch.optim.AdamW(probe.parameters(), lr=1e-3)
-    for _ in range(epochs):
-        pred = probe(train)
-        valid = y.isfinite()
-        if not valid.any():
-            raise ValueError("No training labels")
-        objective = (
-            F.mse_loss(pred[valid], y[valid])
-            if task == "albatross"
-            else nnpu(pred, y, prior)
-        )
+    if epochs < 1 or patience < 1:
+        raise ValueError("Positive epochs and patience required")
+
+    def objective(pred, labels):
+        if task != "albatross":
+            return nnpu(pred, labels, prior)
+        mask = labels.isfinite()
+        if not mask.any():
+            raise ValueError("No finite regression labels in split")
+        return F.mse_loss(pred[mask], labels[mask])
+
+    xv, yv = stack("valid")
+    best_loss = float("inf")
+    for epoch in range(1, epochs + 1):
+        cost = objective(probe(train), y)
         optimizer.zero_grad()
-        objective.backward()
+        cost.backward()
         optimizer.step()
+        with torch.no_grad():
+            valid_loss = objective(probe(xv), yv).item()
+        if not torch.isfinite(torch.tensor(valid_loss)):
+            raise ValueError("Invalid validation risk")
+        if valid_loss < best_loss:
+            best_loss, best_epoch, best = (
+                valid_loss,
+                epoch,
+                deepcopy(probe.state_dict()),
+            )
+        elif epoch - best_epoch >= patience:
+            break
+    probe.load_state_dict(best)
     x, y = stack("test")
     with torch.no_grad():
         pred = probe(x)
@@ -96,4 +129,12 @@ def run_probe(model, rows, task, prior, kobs, slots, epochs, seed):
                 "positives": int((y == 1).sum()),
                 "unlabeled": int((y == 0).sum()),
             }
+            auc, ap = rank_metrics(pred, y)
+            result.update(
+                positive_vs_unlabeled_auroc=auc,
+                positive_vs_unlabeled_average_precision=ap,
+            )
+    result.update(
+        best_epoch=best_epoch, validation_loss=best_loss, observation_frames=0
+    )
     return probe, result

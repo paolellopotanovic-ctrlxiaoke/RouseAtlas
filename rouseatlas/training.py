@@ -1,0 +1,161 @@
+"""Reproducible variable-length microbatches and validation across Tasks 1, 2, and 3."""
+
+import hashlib
+import json
+import math
+import random
+import time
+from pathlib import Path
+
+import torch
+from torch.utils.data import DataLoader, Dataset
+
+from .data import load
+from .engine import loss
+
+
+class ChainStream(Dataset):
+    def __init__(self, rows, count, seed, task=1):
+        self.rows, self.count, self.seed, self.task = rows, count, seed, task
+
+    def __len__(self):
+        return self.count
+
+    def __getitem__(self, index):
+        seed = self.seed + index * 1009
+        row = random.Random(seed).choice(self.rows)
+        return row["group"], seed, load(row["path"], "cpu", task=self.task)
+
+
+def lr_multiplier(step, total, warmup):
+    if step <= warmup:
+        return step / max(1, warmup)
+    phase = (step - warmup - 1) / max(1, total - warmup - 1)
+    return 0.05 + 0.95 * (1 + math.cos(math.pi * phase)) / 2
+
+
+@torch.no_grad()
+def validate(model, rows, kobs, slots, seed, device, task=1, context_mode="free"):
+    model.eval()
+    values = []
+    try:
+        for index, row in enumerate(rows):
+            item_seed = seed + index
+            torch.manual_seed(item_seed)
+            sample = load(row["path"], device, task=task)
+            values.append(
+                loss(
+                    model,
+                    sample,
+                    kobs,
+                    slots,
+                    item_seed,
+                    context_mode=context_mode,
+                ).item()
+            )
+    finally:
+        model.train()
+    result = sum(values) / len(values)
+    if not math.isfinite(result):
+        raise FloatingPointError("Nonfinite validation loss")
+    return result
+
+
+def fit(model, train_rows, valid_rows, args, config, save):
+    if not valid_rows:
+        raise ValueError("A validation split is required for checkpoint selection")
+    task = config["cell"]["task"]
+    context_mode = config["cell"]["context"]
+    optim = torch.optim.AdamW(model.parameters(), lr=args.lr)
+    stream = ChainStream(train_rows, args.steps * args.grad_accum, args.seed, task=task)
+    loader = iter(
+        DataLoader(
+            stream,
+            batch_size=None,
+            num_workers=args.workers,
+            pin_memory=torch.device(args.device).type == "cuda",
+            persistent_workers=args.workers > 0,
+        )
+    )
+    out = Path(args.out)
+    config.update(
+        architecture_version=2,
+        grad_accum=args.grad_accum,
+        workers=args.workers,
+        warmup_steps=min(args.warmup_steps, args.steps),
+        patience=args.patience,
+        valid_every=args.valid_every,
+        training_groups=sorted({r["group"] for r in train_rows}),
+        split_hash=hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest(),
+    )
+    start = time.monotonic()
+    best = float("inf")
+    stale = tokens = 0
+    schedule = hashlib.sha256()
+    for step in range(1, args.steps + 1):
+        optim.zero_grad(set_to_none=True)
+        lr = args.lr * lr_multiplier(step, args.steps, config["warmup_steps"])
+        for group in optim.param_groups:
+            group["lr"] = lr
+        running = 0.0
+        for _ in range(args.grad_accum):
+            group, seed, s = next(loader)
+            torch.manual_seed(seed)
+            tokens += s["seq_target"].numel() * args.slots
+            schedule.update(
+                json.dumps(
+                    [group, seed, s["frame_id"].tolist(), s["role"].tolist()]
+                ).encode()
+            )
+            sample = {k: v.to(args.device, non_blocking=True) for k, v in s.items()}
+            obj = loss(
+                model,
+                sample,
+                config["kobs"],
+                args.slots,
+                seed,
+                context_mode=context_mode,
+            )
+            if not torch.isfinite(obj):
+                raise FloatingPointError("Nonfinite training objective")
+            (obj / args.grad_accum).backward()
+            running += obj.detach().item() / args.grad_accum
+        norm = torch.nn.utils.clip_grad_norm_(
+            model.parameters(), 1.0, error_if_nonfinite=True
+        )
+        optim.step()
+        metrics = {
+            "step": step,
+            "lr": lr,
+            "loss": running,
+            "gradient_norm": norm.item(),
+            "elapsed_s": time.monotonic() - start,
+        }
+        config.update(
+            completed_steps=step,
+            train_tokens=tokens,
+            train_schedule=schedule.hexdigest(),
+        )
+        if step % args.valid_every == 0 or step == args.steps:
+            metrics["val_loss"] = validate(
+                model,
+                valid_rows,
+                config["kobs"],
+                args.slots,
+                args.seed,
+                args.device,
+                task=task,
+                context_mode=context_mode,
+            )
+            if metrics["val_loss"] < best:
+                best = metrics["val_loss"]
+                stale = 0
+                config.update(best_step=step, best_val_loss=best)
+                save(dict(model=model.state_dict(), **config), out / "model.pt")
+            else:
+                stale += 1
+        with (out / "train.jsonl").open("a") as stream_out:
+            print(json.dumps(metrics), file=stream_out)
+        if stale >= args.patience:
+            break
+    (out / "run.json").write_text(json.dumps(config, indent=2))

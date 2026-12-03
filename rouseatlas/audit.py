@@ -91,3 +91,47 @@ def score_archive(path):
             "brier": float(np.square(p - np.eye(20)[y]).sum(-1).mean()),
             "recovery": float(np.mean(p.argmax(1) == y)),
         }
+
+
+def score_matrix(manifest_path):
+    """Attach retrospective scores to the declared control cell and audited budgets."""
+    import csv
+
+    from .matrix import cells
+
+    catalog = {
+        c.record()["id"]: c for task in (2, 3) for c in cells(task, "controlled")
+    }
+    path = Path(manifest_path)
+    seen = set()
+    with path.open() as stream:
+        for row in csv.DictReader(stream):
+            cell = catalog.get(row["cell_id"])
+            if cell is None:
+                raise ValueError("Unknown retrospective controlled cell")
+            archive = (path.parent / row["path"]).resolve()
+            identifier = (cell.record()["id"], row["group"], row["seed"], archive)
+            if identifier in seen:
+                raise ValueError("Duplicate prediction row")
+            seen.add(identifier)
+            with np.load(archive, allow_pickle=False) as data:
+                if str(data["cell_id"].item()) != row["cell_id"]:
+                    raise ValueError("Prediction and manifest cell differ")
+                if cell.task == 3:
+                    region = data["region_id"]
+                    known = data["seq_known_mask"]
+                    if (
+                        region.shape != known.shape
+                        or not (region > 0).any()
+                        or not known[region > 0].all()
+                    ):
+                        raise ValueError("Missing or unknown domain context")
+            report = {
+                k: row[k]
+                for k in ("group", "cell_id", "frame_manifest_hash", "split_hash")
+            }
+            for field in ("seed", "nfe", "slots", "train_tokens", "parameter_count"):
+                report[field] = int(row[field])
+            yield dict(
+                **report, task=cell.task, file=archive.name, **score_archive(archive)
+            )

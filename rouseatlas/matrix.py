@@ -1,4 +1,4 @@
-"""Generate experimental cells lazily. Protocol rows cannot launch a different model by accident."""
+"""Generate experimental cells lazily across forward, inverse, and domain tasks."""
 
 import hashlib
 import json
@@ -39,9 +39,8 @@ class Cell:
     def record(self):
         data = asdict(self)
         key = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()[:16]
-        return dict(
-            id=key, execution="forward" if self.task == 1 else "protocol", **data
-        )
+        mode = {1: "forward", 2: "inverse", 3: "domain"}[self.task]
+        return dict(id=key, execution=mode, **data)
 
 
 def full(task):

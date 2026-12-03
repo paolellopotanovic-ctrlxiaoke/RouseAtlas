@@ -28,7 +28,7 @@ def manifest(path):
     return rows
 
 
-def load(path, device):
+def load(path, device, task=1):
     with np.load(path, allow_pickle=False) as data:
         keys = (
             "seq_target",
@@ -43,6 +43,18 @@ def load(path, device):
             "frame_id",
         )
         s = {k: torch.as_tensor(data[k], device=device) for k in keys}
+        for k in (
+            "domain_ref_ca",
+            "mismatched_domain_ref_ca",
+            "pose_clamped",
+            "dom_surf_feat",
+            "has_surf_mask",
+            "bb_ncaco",
+            "has_real_bb",
+            "backmapped",
+        ):
+            if k in data:
+                s[k] = torch.as_tensor(data[k], device=device)
         if "rho" in data:
             s["rho"] = torch.tensor(data["rho"], dtype=torch.float32, device=device)
     seq = s["seq_target"]
@@ -56,12 +68,23 @@ def load(path, device):
         raise ValueError("Invalid sequence tensor")
     if (
         s["region_id"].shape != (n,)
-        or torch.any(s["region_id"] != 0)
+        or s["region_id"].dtype != torch.int64
+        or torch.any(s["region_id"] < 0)
         or s["seq_known_mask"].shape != (n,)
         or s["seq_known_mask"].dtype != torch.bool
-        or not s["seq_known_mask"].all()
     ):
-        raise ValueError("Forward engine accepts fully specified free IDR chains")
+        raise ValueError("Invalid region or sequence mask tensor")
+    if task == 1 and not s["seq_known_mask"].all():
+        raise ValueError("Forward engine accepts fully specified unpadded chains")
+    if task == 3:
+        if not (s["region_id"] > 0).any() or not (s["region_id"] == 0).any():
+            raise ValueError("Task 3 requires both folded domain and target IDR residues")
+        if not s["seq_known_mask"][s["region_id"] > 0].all():
+            raise ValueError("Task 3 folded context domains must have known sequences")
+        if s["seq_known_mask"].all():
+            s["seq_known_mask"] = s["region_id"] > 0
+    elif task == 2 and s["seq_known_mask"].all():
+        s["seq_known_mask"] = s["region_id"] > 0
     ca = s["ca"].float()
     frames = len(ca)
     mask = s["ca_mask"]
@@ -105,6 +128,66 @@ def load(path, device):
             or torch.linalg.eigvalsh(rho).min() < -1e-4
         ):
             raise ValueError("Invalid frame correlation matrix")
+    region = s["region_id"]
+    bb = None
+    if "bb_ncaco" in s:
+        from .context import observed_backbone
+
+        raw_bb = s.pop("bb_ncaco").float()
+        if raw_bb.shape != (frames, n, 4, 3) or not raw_bb[mask].isfinite().all():
+            raise ValueError("Invalid 4-atom backbone coordinates")
+        has_bb = bool(s.pop("has_real_bb", torch.tensor(False)).item())
+        is_bm = bool(s.pop("backmapped", torch.tensor(False)).item())
+        bb = observed_backbone(raw_bb, int(s["source_ff_id"]), has_bb, is_bm)
+        s["has_valid_bb"] = torch.tensor(
+            bool(has_bb and int(s["source_ff_id"]) in (2, 3) and not is_bm),
+            device=device,
+        )
+    if (region > 0).any():
+        from .context import align_target_frames, domain_templates
+
+        if "domain_ref_ca" not in s or "pose_clamped" not in s:
+            raise ValueError(
+                "Domain conditions require independent reference and pose flag"
+            )
+        ref = s.pop("domain_ref_ca").float()
+        flag = s["pose_clamped"]
+        if (
+            ref.shape != (n, 3)
+            or not ref[region > 0].isfinite().all()
+            or flag.ndim
+            or flag.dtype != torch.bool
+        ):
+            raise ValueError("Invalid domain reference")
+        s["template"] = domain_templates(ref, region, bool(flag))
+        if "mismatched_domain_ref_ca" in s:
+            wrong_ref = s.pop("mismatched_domain_ref_ca").float()
+            if wrong_ref.shape != (n, 3) or not wrong_ref[region > 0].isfinite().all():
+                raise ValueError("Invalid mismatched domain reference")
+            s["mismatched_template"] = domain_templates(wrong_ref, region, bool(flag))
+        if bb is not None:
+            ca, bb = align_target_frames(ca, region, s["template"], mask, bb=bb)
+        else:
+            ca = align_target_frames(ca, region, s["template"], mask)
+        if "dom_surf_feat" in s or "has_surf_mask" in s:
+            surf = s.get("dom_surf_feat")
+            valid = s.get("has_surf_mask")
+            if (
+                surf is None
+                or valid is None
+                or valid.shape != (n,)
+                or valid.dtype != torch.bool
+                or surf.ndim != 2
+                or len(surf) != n
+            ):
+                raise ValueError("Invalid domain surface features")
+            allowed = valid & (region > 0)
+            if not surf[allowed].isfinite().all():
+                raise ValueError("Invalid surface values")
+            s["dom_surf_feat"] = torch.where(allowed[:, None], surf.float(), 0.0)
+            s["has_surf_mask"] = allowed
+    if bb is not None:
+        s["bb_ncaco"] = bb
     s["ca"] = ca
     return s
 
@@ -138,21 +221,48 @@ def draw(s, kobs, slots, generator):
     return obs, possible[picks.to(ids.device)], torch.where(s["role"] == 2)[0]
 
 
-def demo(folder):
+def demo(folder, task=1):
+    from .context import reconstruct_backbone
+
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=False)
-    rng = np.random.default_rng(72)
+    rng = np.random.default_rng(72 + task)
     with (folder / "manifest.csv").open("w", newline="") as stream:
         table = csv.writer(stream)
         table.writerow(["path", "group", "split"])
         for i, split in enumerate(("train", "train", "valid", "test")):
-            t, n = 80, 18 + i
+            t, n = 80, (22 + i if task == 3 else 18 + i)
             step = rng.normal(size=(t, n, 3))
             coords = (
                 (step / np.linalg.norm(step, axis=-1, keepdims=True) * 3.8)
                 .cumsum(1)
                 .astype("f4")
             )
+            region = np.zeros(n, np.int64)
+            known = np.ones(n, bool)
+            extra = {}
+            if task == 2:
+                known[:] = False
+            elif task == 3:
+                region[:5] = 1
+                region[-5:] = 2
+                known = region > 0
+                # Pin rigid domain shapes across frames so canonicalization is exact.
+                ref_d1 = coords[0, :5].copy()
+                ref_d2 = coords[0, -5:].copy()
+                for f_idx in range(t):
+                    coords[f_idx, :5] = ref_d1
+                    coords[f_idx, -5:] = ref_d2 + rng.normal(scale=0.8, size=(1, 3)).astype("f4")
+                extra.update(
+                    domain_ref_ca=coords[0].copy(),
+                    pose_clamped=np.array(False),
+                    dom_surf_feat=rng.normal(size=(n, 6)).astype("f4"),
+                    has_surf_mask=(region > 0),
+                )
+            bb = reconstruct_backbone(
+                torch.from_numpy(coords),
+                torch.from_numpy(rng.normal(scale=0.2, size=(t, n, 4)).astype("f4")),
+            ).numpy()
             role = np.repeat([0, 1, 2], [64, 8, 8])
             name = f"walk-{i}.npz"
             np.savez(
@@ -160,12 +270,16 @@ def demo(folder):
                 ca=coords,
                 seq_target=rng.integers(20, size=n, dtype=np.int64),
                 ca_mask=np.ones((t, n), bool),
-                region_id=np.zeros(n, np.int64),
-                seq_known_mask=np.ones(n, bool),
+                region_id=region,
+                seq_known_mask=known,
                 weights=np.ones(t, "f4"),
                 role=role,
                 block=role,
                 frame_id=np.arange(t),
-                source_ff_id=np.array(0),
+                source_ff_id=np.array(2 if task == 3 else 0),
+                bb_ncaco=bb,
+                has_real_bb=np.array(True),
+                backmapped=np.array(False),
+                **extra,
             )
             table.writerow([name, f"walk-{i}", split])
