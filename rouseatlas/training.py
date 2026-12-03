@@ -1,10 +1,12 @@
 """Reproducible variable-length microbatches and validation across Tasks 1, 2, and 3."""
 
+import bisect
 import hashlib
 import json
 import math
 import random
 import time
+from collections import Counter
 from pathlib import Path
 
 import torch
@@ -17,13 +19,37 @@ from .engine import loss
 class ChainStream(Dataset):
     def __init__(self, rows, count, seed, task=1):
         self.rows, self.count, self.seed, self.task = rows, count, seed, task
+        has_explicit = any(isinstance(r.get("sample_weight"), float) for r in rows)
+        if has_explicit:
+            weights = [float(r.get("sample_weight", 1.0)) for r in rows]
+        else:
+            grp_counts = Counter(r["group"] for r in rows)
+            if max(grp_counts.values(), default=1) > 1:
+                weights = [1.0 / math.sqrt(grp_counts[r["group"]]) for r in rows]
+            else:
+                weights = None
+        if weights is not None:
+            total = sum(weights)
+            acc = 0.0
+            self.cum_weights = []
+            for w in weights:
+                acc += w / total
+                self.cum_weights.append(acc)
+            self.cum_weights[-1] = 1.0
+        else:
+            self.cum_weights = None
 
     def __len__(self):
         return self.count
 
     def __getitem__(self, index):
         seed = self.seed + index * 1009
-        row = random.Random(seed).choice(self.rows)
+        rng = random.Random(seed)
+        if self.cum_weights is None:
+            row = rng.choice(self.rows)
+        else:
+            pick = bisect.bisect_left(self.cum_weights, rng.random())
+            row = self.rows[min(pick, len(self.rows) - 1)]
         return row["group"], seed, load(row["path"], "cpu", task=self.task)
 
 

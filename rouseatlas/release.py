@@ -8,6 +8,7 @@ from pathlib import Path
 
 TABLES = {
     "controlled": "controlled_data_alignment.tsv",
+    "controlled-40pct": "controlled_40pct_alignment.tsv",
     "s01-longchain": "s01_longchain_alignment.tsv",
     "atlas-k4": "atlas_k4_alignment.tsv",
     "alphaflex-static": "alphaflex_static_controls.tsv",
@@ -32,9 +33,12 @@ def release_routes(root, variant):
             "manifest_sha256"
         ]
     )
-    extra_audit = audit / "longchain_enrollment_audit.json"
-    if extra_audit.exists():
-        sealed.update(json.loads(extra_audit.read_text()).get("manifest_sha256", {}))
+    for extra_name in ("longchain_enrollment_audit.json", "partition_40pct_audit.json"):
+        extra_audit = audit / extra_name
+        if extra_audit.exists():
+            sealed.update(
+                json.loads(extra_audit.read_text()).get("manifest_sha256", {})
+            )
     with (audit / TABLES[variant]).open() as stream:
         rows = list(csv.DictReader(stream, delimiter="\t"))
     routes, verified = {}, set()

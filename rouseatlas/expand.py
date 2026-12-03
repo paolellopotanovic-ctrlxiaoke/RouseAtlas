@@ -8,6 +8,7 @@ import math
 import struct
 import tempfile
 import zlib
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
@@ -16,6 +17,7 @@ import numpy as np
 
 from .matrix import cells
 from .model import ALPHABET
+from .partition import compute_sample_weights
 
 
 def integrated_tau(series):
@@ -340,20 +342,30 @@ def build_unified_manifest(args):
     root = Path(args.release_root).resolve()
     if root.name != "ROUSEATLAS_V45":
         raise ValueError("--release-root must point to ROUSEATLAS_V45")
+    s01_40 = root / "s01_task1_task2/manifest_40pct.csv"
     s01_lc = root / "s01_task1_task2/manifest_longchain.csv"
-    s01_src = s01_lc if s01_lc.exists() else (root / "s01_task1_task2/manifest_all.csv")
+    s01_src = (
+        s01_40
+        if s01_40.exists()
+        else (s01_lc if s01_lc.exists() else (root / "s01_task1_task2/manifest_all.csv"))
+    )
+    af_40 = root / "task3_alphaflex/manifest_40pct.csv"
+    af_src = af_40 if af_40.exists() else (root / "task3_alphaflex/manifest_all.csv")
     sources = [
-        s01_src,
-        root / "task3_alphaflex/manifest_all.csv",
-        root / "task3_atlas_replicate_roles/manifest_k1.csv",
+        ("cg", s01_src),
+        ("domain", af_src),
+        ("allatom", root / "task3_atlas_replicate_roles/manifest_k1.csv"),
     ]
+    s08_m = root / "allatom_bioemu_s08/manifest.csv"
+    if s08_m.exists():
+        sources.append(("allatom", s08_m))
     for extra in args.extra_manifest or []:
-        sources.append(Path(extra).resolve())
+        sources.append(("allatom", Path(extra).resolve()))
 
     merged = []
     seen_paths = set()
     group_splits = {}
-    for src in sources:
+    for mod_tag, src in sources:
         if not src.exists():
             raise FileNotFoundError(f"Missing component manifest: {src}")
         with src.open() as stream:
@@ -366,17 +378,44 @@ def build_unified_manifest(args):
                 grp, sp = row["group"], row["split"]
                 if group_splits.setdefault(grp, sp) != sp:
                     raise ValueError(f"Cross-split homology conflict on group {grp}")
-                merged.append({"path": rel_to_root, "group": grp, "split": sp})
+                merged.append(
+                    {
+                        "path": rel_to_root,
+                        "group": grp,
+                        "split": sp,
+                        "modality": row.get("modality", mod_tag),
+                        "topology": row.get("topology", "free_idr" if mod_tag == "cg" else "domain_idr"),
+                        "polymer_phase": row.get("polymer_phase", "R1_weak_polar"),
+                        "length": int(row["length"]) if row.get("length") else 80,
+                    }
+                )
+
+    train_items = [r for r in merged if r["split"] == "train"]
+    weights = compute_sample_weights(train_items)
+    for r, w in zip(train_items, weights):
+        r["sample_weight"] = w
+    for r in merged:
+        if r["split"] != "train":
+            r["sample_weight"] = 1.0
 
     out_csv = root / "manifest_unified.csv"
     with out_csv.open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=["path", "group", "split"], lineterminator="\n")
+        w = csv.DictWriter(
+            f,
+            fieldnames=["path", "group", "split", "sample_weight", "modality"],
+            extrasaction="ignore",
+            lineterminator="\n",
+        )
         w.writeheader()
         w.writerows(merged)
     by_split = {
         sp: sum(1 for r in merged if r["split"] == sp)
         for sp in ("train", "valid", "test")
     }
+    mod_mass = Counter()
+    tot_w = sum(r["sample_weight"] for r in train_items) or 1.0
+    for r in train_items:
+        mod_mass[r["modality"]] += r["sample_weight"] / tot_w
     print(
         json.dumps(
             {
@@ -384,7 +423,11 @@ def build_unified_manifest(args):
                 "total_samples": len(merged),
                 "unique_groups": len(group_splits),
                 "by_split": by_split,
-                "included_sources": [str(s.relative_to(root)) if s.is_relative_to(root) else str(s) for s in sources],
+                "train_sampling_share_by_modality": {k: round(v, 4) for k, v in sorted(mod_mass.items())},
+                "included_sources": [
+                    str(s.relative_to(root)) if s.is_relative_to(root) else str(s)
+                    for _, s in sources
+                ],
             }
         )
     )

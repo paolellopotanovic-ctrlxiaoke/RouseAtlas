@@ -429,7 +429,8 @@ class InverseAndDomainSuite(unittest.TestCase):
                 ("af", af_dir, "manifest_all.csv"),
                 ("at", at_dir, "manifest_k1.csv"),
             ):
-                rows = list(csv.DictReader((sub / "manifest.csv").open()))
+                with (sub / "manifest.csv").open() as f_in:
+                    rows = list(csv.DictReader(f_in))
                 for r in rows:
                     r["group"] = f"{prefix}_{r['group']}"
                 for dst in (sub / "manifest.csv", sub / mname):
@@ -444,8 +445,10 @@ class InverseAndDomainSuite(unittest.TestCase):
             )
             uni_csv = rel_root / "manifest_unified.csv"
             self.assertTrue(uni_csv.exists())
-            uni_rows = list(csv.DictReader(uni_csv.open()))
+            with uni_csv.open() as f_uni:
+                uni_rows = list(csv.DictReader(f_uni))
             self.assertEqual(len(uni_rows), 12)
+            self.assertIn("sample_weight", uni_rows[0])
 
             out_run = Path(tmp) / "omni_run"
             subprocess.run(
@@ -512,3 +515,75 @@ class InverseAndDomainSuite(unittest.TestCase):
                     self.assertIn("seq_nll", row)
                 if eval_task == "3":
                     self.assertIn("peptide_bond_mae", row)
+
+    def test_zero_waste_40pct_partition_and_frequency_balancing(self):
+        from collections import Counter
+        from rouseatlas.partition import (
+            classify_polymer_phase,
+            compute_sample_weights,
+            partition_records,
+        )
+
+        self.assertEqual(classify_polymer_phase("GSGSGSFYWGFYWG"), "R1_sticker_prion")
+        self.assertEqual(classify_polymer_phase("KKKKKRRRRRGSGS"), "R45_polyelectrolyte")
+        self.assertEqual(classify_polymer_phase("EEEEDDDDKKKKRRRR"), "R3_polyampholyte")
+
+        # 42 synthetic constructs: 1 wet-lab homolog, 1 pinned replicate pair, 40 diverse chains.
+        recs = []
+        for idx in range(42):
+            seq = ("KRDE" if idx % 3 == 0 else "GSQP") * (10 + (idx % 4) * 15)
+            recs.append(
+                {
+                    "record_id": f"rec_{idx}",
+                    "sequence": seq,
+                    "sequence_sha256": f"sha_{idx}",
+                    "parent_accession": f"par_{idx // 2 if idx < 6 else idx}",
+                    "modality": "allatom" if idx >= 38 else ("domain" if idx >= 30 else "cg"),
+                    "topology": "two_domain_linker" if idx % 5 == 0 else "free_idr",
+                }
+            )
+        edges = [
+            # 45% edge merges sha_10 and sha_11 into the same cluster.
+            ("sha_10", "sha_11", 45.0, 40, 0.9, 0.9, 1e-6),
+            # 34% edge (<40%, >=30%) does NOT merge clusters, but flags lt30_to_train=False if split across train/test!
+            ("sha_2", "sha_10", 34.0, 35, 0.85, 0.85, 1e-4),
+            # Wet-lab hit at 32% reserves only sha_41's cluster.
+            ("sha_41", "wet_ped_1", 32.0, 35, 0.9, 0.9, 1e-5),
+            # Weak compositional coincidence (evalue=0.4 > 1e-3) at 42% is ignored!
+            ("sha_12", "sha_13", 42.0, 25, 0.85, 0.85, 0.4),
+        ]
+        out = partition_records(
+            recs,
+            edges_iter=edges,
+            wetlab_seq_hashes={"wet_ped_1"},
+            pinned_test_ids={"rec_2"},
+            identity_cutoff=40.0,
+            max_evalue=1e-3,
+        )
+        by_id = {r["record_id"]: r for r in out}
+        # Wet-lab reserves ONLY rec_41; all other 41 records go to train/valid/test (ZERO waste!).
+        self.assertEqual(by_id["rec_41"]["split"], "wetlab_reserved")
+        active = [r for r in out if r["split"] != "wetlab_reserved"]
+        self.assertEqual(len(active), 41)
+        # Pinned replicate rec_2 and its parent sibling rec_3 are both in test.
+        self.assertEqual(by_id["rec_2"]["split"], "test")
+        self.assertEqual(by_id["rec_3"]["split"], "test")
+        # 45% homologs rec_10 and rec_11 share the exact same group and split.
+        self.assertEqual(by_id["rec_10"]["group"], by_id["rec_11"]["group"])
+        self.assertEqual(by_id["rec_10"]["split"], by_id["rec_11"]["split"])
+        if by_id["rec_10"]["split"] == "train":
+            self.assertFalse(by_id["rec_2"]["lt30_to_train"])
+
+        # Verify compute_sample_weights locks exact 50% : 30% : 20% modality shares despite row imbalance.
+        train_rows = [r for r in active if r["split"] == "train"]
+        for r in train_rows:
+            r["length"] = len(r["sequence"])
+            r["polymer_phase"] = classify_polymer_phase(r["sequence"])
+        weights = compute_sample_weights(train_rows)
+        mod_mass = Counter()
+        tot = sum(weights)
+        for r, w in zip(train_rows, weights):
+            mod_mass[r["modality"]] += w / tot
+        self.assertAlmostEqual(mod_mass["cg"], 0.50, places=3)
+        self.assertAlmostEqual(mod_mass["domain"], 0.30, places=3)
+        self.assertAlmostEqual(mod_mass["allatom"], 0.20, places=3)

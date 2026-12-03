@@ -32,6 +32,11 @@ def manifest(path):
         if row["path"] in paths:
             raise ValueError("Duplicate source path")
         paths.add(row["path"])
+        if row.get("sample_weight") not in (None, ""):
+            w = float(row["sample_weight"])
+            if not np.isfinite(w) or w <= 0.0:
+                raise ValueError("Invalid sample_weight in manifest")
+            row["sample_weight"] = w
     return rows
 
 
