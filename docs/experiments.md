@@ -31,4 +31,9 @@ rouseatlas probe --checkpoint RUN/model.pt --manifest /data/probes.csv --task al
 rouseatlas probe --checkpoint RUN/model.pt --manifest /data/pu.csv --task joint_protected_v1 --prior 0.1 --out pu.pt
 ```
 
-`eval` 每条测试链输出一行带预算印章的 JSON。`rouseatlas compare A.jsonl B.jsonl --metric <metric>` 严格核对 `task`、`split_hash`、`frame_manifest_hash`、`seed`、`train_tokens`、`nfe`、`slots` 与参数量容差，在独立同源组上进行 2,000 次配对 bootstrap 汇报均值差与 95% 置信区间。
+`eval` 每条测试链输出一行带预算印章的 JSON（支持 `--lt30-only` 双口径输出严格 `<30%` 同源测试子集）。`rouseatlas compare A.jsonl B.jsonl --metric <metric>` 严格核对 `task`、`split_hash`、`frame_manifest_hash`、`seed`、`train_tokens`、`nfe`、`slots` 与参数量容差，在独立同源组上进行 2,000 次配对 bootstrap 汇报均值差与 95% 置信区间。
+
+## 预训练表征嫁接与外部基准套件
+
+- **防泄漏预训练语言模型适配器 (`rouseatlas.plm`)**：离线提取 `ESM-2` / `ESM-C` 特征前，先将所有未知 IDR 位点（`~seq_known_mask`）替换为 `<mask>` 并按掩码输入序列哈希缓存，再经零初始化 `RMSNorm + Linear` 残差分支与 `known_mask` 门控注入宏观干路（`--plm-cache`），严格阻断双向注意力传递泄漏。
+- **统一外部基准与湿实验评测 (`rouseatlas.benchmarks`)**：包含 `polymer`（高分子物理与经验抽样基线）、`external-ensemble`（对接 `STARLING` / `IDPFold2` / `IDPForge` / `BioEmu` / `cg2all` 的 `.pdb/.npz/.npy` 系综）、`replicate-floor`（`replicates_100` 独立 OpenMM 热力学噪声下界对比）、`oracle-md`（逆向设计序列的 OpenMM CALVADOS2 闭环重折叠裁判）、`wetlab`（`PED` 按蛋白等权评测与 `PeptoneDB-SAXS` 散射曲线 $\chi^2_\nu$ 拟合）以及 `probe-baseline`（Task 4 生物物理特征与冻结 `ESM-2` 探针基线）。

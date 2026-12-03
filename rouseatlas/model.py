@@ -27,6 +27,7 @@ class Config:
     surface_dim: int = 0
     sequence: str = "fixed"
     backbone: bool = False
+    plm_dim: int = 0
 
 
 class Attention(nn.Module):
@@ -228,6 +229,11 @@ class EnsemblePosterior(nn.Module):
         self.surface = (
             nn.Linear(cfg.surface_dim, d, bias=False) if cfg.surface_dim else None
         )
+        self.plm_norm = nn.RMSNorm(cfg.plm_dim) if cfg.plm_dim > 0 else None
+        self.plm_proj = nn.Linear(cfg.plm_dim, d) if cfg.plm_dim > 0 else None
+        if self.plm_proj is not None:
+            nn.init.zeros_(self.plm_proj.weight)
+            nn.init.zeros_(self.plm_proj.bias)
         if cfg.sequence != "fixed":
             self.seq_meta = nn.Linear(2, d)
             if cfg.sequence == "AR":
@@ -295,6 +301,7 @@ class EnsemblePosterior(nn.Module):
         seq_state=None,
         bb_obs=None,
         return_aux=False,
+        plm_feat=None,
     ):
         node, pair = observation
         if seq_state is None:
@@ -308,6 +315,12 @@ class EnsemblePosterior(nn.Module):
             prec = seq_state["precision"].float()
             masked_flag = seq_state["is_masked"].float()
         h = self.seq(p)
+        if self.plm_proj is not None and plm_feat is not None:
+            h = (
+                h
+                + self.plm_proj(self.plm_norm(plm_feat.to(p.dtype)))
+                * known_mask[:, None]
+            )
         if self.cfg.sequence != "fixed":
             h = h + self.seq_meta(torch.stack((prec, masked_flag), -1))
         if source is not None:

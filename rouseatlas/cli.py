@@ -74,12 +74,29 @@ def train(args):
         if relative.parts[0] == "task3_atlas_replicate_roles":
             if (
                 not getattr(args, "fixed_steps", False)
-                or relative.name != f"manifest_k{kobs}.csv"
+                or relative.name
+                not in {f"manifest_k{kobs}.csv", f"manifest_40pct_k{kobs}.csv"}
             ):
                 raise ValueError(
                     "ATLAS pairs require fixed steps and the matching observation manifest"
                 )
+    init_ckpt = getattr(args, "init_checkpoint", None)
+    prev = (
+        torch.load(init_ckpt, map_location=args.device, weights_only=True)
+        if init_ckpt is not None
+        else None
+    )
     surface_dim = infer_surface_dim(train_rows, cell, args.surface_dim, omni=omni)
+    if surface_dim == 0 and prev is not None:
+        surface_dim = int(prev.get("config", {}).get("surface_dim", 0))
+    plm_dim = getattr(args, "plm_dim", 0)
+    plm_cache = getattr(args, "plm_cache", None)
+    if plm_dim == 0 and plm_cache is not None:
+        from .plm import infer_plm_dim
+
+        plm_dim = infer_plm_dim(plm_cache)
+    if plm_dim == 0 and prev is not None and plm_cache is not None:
+        plm_dim = int(prev.get("config", {}).get("plm_dim", 0))
     cfg = Config(
         width=args.width,
         core=cell.core,
@@ -94,12 +111,11 @@ def train(args):
         if omni
         else cell.sequence,
         backbone=cell.backbone or omni or getattr(args, "backbone_stage0", False),
+        plm_dim=plm_dim,
     )
     seed_all(args.seed)
     model = EnsemblePosterior(cfg).to(args.device)
-    init_ckpt = getattr(args, "init_checkpoint", None)
-    if init_ckpt is not None:
-        prev = torch.load(init_ckpt, map_location=args.device, weights_only=True)
+    if prev is not None:
         own = model.state_dict()
         compat = {
             k: v
@@ -181,6 +197,8 @@ def main():
     tr.add_argument("--backbone-stage0", action="store_true")
     tr.add_argument("--omni", action="store_true")
     tr.add_argument("--init-checkpoint", type=Path)
+    tr.add_argument("--plm-cache", type=Path)
+    tr.add_argument("--plm-dim", type=int, default=0)
     tr.add_argument("--suite", choices=("controlled", "full"), default="controlled")
     tr.add_argument("--cell")
     tr.add_argument("--width", type=int, default=64)
@@ -192,6 +210,8 @@ def main():
     ev.add_argument("--loops", type=int)
     ev.add_argument("--task", type=int, choices=(1, 2, 3))
     ev.add_argument("--dump-dir", type=Path)
+    ev.add_argument("--plm-cache", type=Path)
+    ev.add_argument("--lt30-only", action="store_true")
     pr = sub.add_parser("probe")
     pr.add_argument(
         "--task", choices=("albatross", "joint_protected_v1"), required=True
@@ -199,6 +219,8 @@ def main():
     pr.add_argument("--prior", type=float)
     pr.add_argument("--patience", type=int, default=10)
     pr.add_argument("--epochs", type=int, default=100)
+    pr.add_argument("--plm-cache", type=Path)
+    pr.add_argument("--lt30-only", action="store_true")
     pr.add_argument("--out", required=True)
     for parser in (ev, pr):
         parser.add_argument("--checkpoint", required=True)
@@ -249,6 +271,13 @@ def main():
         seed_all(args.seed)
         model, state = restored(args)
         rows = manifest(args.manifest)
+        eff_plm_cache = getattr(args, "plm_cache", None)
+        if eff_plm_cache is None and state.get("plm_cache"):
+            candidate = Path(state["plm_cache"])
+            if candidate.is_dir():
+                eff_plm_cache = candidate
+        if getattr(model.cfg, "plm_dim", 0) > 0 and eff_plm_cache is None:
+            raise ValueError("Checkpoint uses plm_dim > 0; pass --plm-cache")
         if args.cmd == "probe":
             if args.task == "joint_protected_v1" and (
                 args.prior is None or not 0 < args.prior < 1
@@ -264,6 +293,8 @@ def main():
                 args.epochs,
                 args.seed,
                 args.patience,
+                plm_cache=eff_plm_cache,
+                lt30_only=args.lt30_only,
             )
             save({"head": head.state_dict(), "metrics": result}, args.out)
             print(json.dumps(result))
@@ -287,8 +318,19 @@ def main():
             selected = [r for r in rows if r["split"] == args.split]
             if set(state["training_groups"]) & {r["group"] for r in selected}:
                 raise ValueError("Evaluation group seen during pretraining")
+            if args.lt30_only:
+                selected = [
+                    r
+                    for r in selected
+                    if str(r.get("lt30_to_train", "")).lower() in {"true", "1"}
+                ]
             if not selected:
                 raise ValueError("Empty evaluation split")
+            eff_split_hash = (
+                hashlib.sha256(f"{manifest_hash}:lt30".encode()).hexdigest()
+                if args.lt30_only
+                else manifest_hash
+            )
             task = (
                 args.task
                 if getattr(args, "task", None) is not None
@@ -303,7 +345,7 @@ def main():
                 s = load(row["path"], args.device, task=task)
                 eff_kobs = (
                     min(state["kobs"], int((s["role"] == 0).sum().item()))
-                    if is_omni
+                    if (is_omni or bool(s.get("variable_kobs", False)))
                     else state["kobs"]
                 )
                 context_mode = (
@@ -331,6 +373,7 @@ def main():
                     topology=topology,
                     dump_archive=dump_path,
                     cell_id=state["cell"]["id"],
+                    plm_cache=eff_plm_cache,
                 )
                 payload = [
                     state["train_schedule"],
@@ -341,7 +384,8 @@ def main():
                 stamp = {
                     "cell_id": state["cell"]["id"],
                     "task": task,
-                    "split_hash": manifest_hash,
+                    "split_hash": eff_split_hash,
+                    "lt30_only": bool(args.lt30_only),
                     "seed": args.seed,
                     "train_tokens": state["train_tokens"],
                     "slots": args.slots,

@@ -53,60 +53,7 @@ def family_regression_metrics(predictions, labels, groups, seed):
     return metrics
 
 
-def run_probe(model, rows, task, prior, kobs, slots, epochs, seed, patience=10):
-    import numpy as np
-
-    model.requires_grad_(False).eval()
-    device = next(model.parameters()).device
-    sets = {}
-    test_groups = []
-    for row in rows:
-        with np.load(row["path"], allow_pickle=False) as archive:
-            seq = torch.as_tensor(archive["seq_target"], device=device)
-            if (
-                seq.dtype != torch.int64
-                or seq.ndim != 1
-                or not len(seq)
-                or not ((seq >= 0) & (seq < 20)).all()
-            ):
-                raise ValueError("Expected nonempty int64 sequence of indices 0..19")
-            source = None
-            if "source_ff_id" in archive:
-                value = int(archive["source_ff_id"].item())
-                if not 0 <= value <= 4:
-                    raise ValueError("Unknown source")
-                source = torch.tensor(value, device=device)
-            labels = torch.as_tensor(archive[task]).float()
-        empty = torch.zeros(0, len(seq), 3, device=device)
-        obs = features(
-            empty,
-            seq.new_empty(0, len(seq), dtype=torch.bool),
-            empty.new_empty(0),
-            "none",
-        )
-        digest = hashlib.sha256(seq.cpu().numpy().tobytes()).digest()
-        with (
-            torch.no_grad(),
-            torch.random.fork_rng(devices=[device] if device.type == "cuda" else []),
-        ):
-            torch.manual_seed((seed + int.from_bytes(digest[:8], "little")) % (2**63))
-            inputs = noise_like(empty.new_zeros(slots, len(seq), 3), model.cfg.prior)
-            embedding = model(
-                seq, source, obs, inputs, inputs.new_tensor(0.0), return_features=True
-            ).cpu()
-        if task == "albatross":
-            embedding = embedding.mean(0, keepdim=True)
-            labels = labels.reshape(1, -1)
-            if row["split"] == "test":
-                test_groups.append(row.get("group", str(row["path"])))
-        else:
-            labels = labels.reshape(-1, 1)
-            if not ((labels == -1) | (labels == 0) | (labels == 1)).all():
-                raise ValueError("Expected {-1,0,1} PU labels")
-        if labels.shape[0] != len(embedding):
-            raise ValueError("Probe label alignment")
-        sets.setdefault(row["split"], []).append((embedding, labels))
-
+def fit_linear_probe(sets, test_groups, task, prior, epochs, seed, patience=10):
     def stack(split):
         x, y = zip(*sets[split])
         return torch.cat(x), torch.cat(y)
@@ -175,3 +122,86 @@ def run_probe(model, rows, task, prior, kobs, slots, epochs, seed, patience=10):
         best_epoch=best_epoch, validation_loss=best_loss, observation_frames=0
     )
     return probe, result
+
+
+def run_probe(
+    model,
+    rows,
+    task,
+    prior,
+    kobs,
+    slots,
+    epochs,
+    seed,
+    patience=10,
+    plm_cache=None,
+    lt30_only=False,
+):
+    import numpy as np
+
+    model.requires_grad_(False).eval()
+    device = next(model.parameters()).device
+    sets = {}
+    test_groups = []
+    for row in rows:
+        if (
+            lt30_only
+            and row["split"] == "test"
+            and str(row.get("lt30_to_train", "")).lower() not in {"true", "1"}
+        ):
+            continue
+        with np.load(row["path"], allow_pickle=False) as archive:
+            seq = torch.as_tensor(archive["seq_target"], device=device)
+            if (
+                seq.dtype != torch.int64
+                or seq.ndim != 1
+                or not len(seq)
+                or not ((seq >= 0) & (seq < 20)).all()
+            ):
+                raise ValueError("Expected nonempty int64 sequence of indices 0..19")
+            source = None
+            if "source_ff_id" in archive:
+                value = int(archive["source_ff_id"].item())
+                if not 0 <= value <= 4:
+                    raise ValueError("Unknown source")
+                source = torch.tensor(value, device=device)
+            labels = torch.as_tensor(archive[task]).float()
+        plm_feat = None
+        if plm_cache is not None and getattr(model.cfg, "plm_dim", 0) > 0:
+            from .plm import load_plm_features
+
+            plm_feat = load_plm_features(
+                plm_cache, seq, None, device, model.cfg.plm_dim
+            )
+        empty = torch.zeros(0, len(seq), 3, device=device)
+        obs = features(
+            empty,
+            seq.new_empty(0, len(seq), dtype=torch.bool),
+            empty.new_empty(0),
+            "none",
+        )
+        digest = hashlib.sha256(seq.cpu().numpy().tobytes()).digest()
+        with (
+            torch.no_grad(),
+            torch.random.fork_rng(devices=[device] if device.type == "cuda" else []),
+        ):
+            torch.manual_seed((seed + int.from_bytes(digest[:8], "little")) % (2**63))
+            inputs = noise_like(empty.new_zeros(slots, len(seq), 3), model.cfg.prior)
+            kw = {"plm_feat": plm_feat} if plm_feat is not None else {}
+            embedding = model(
+                seq, source, obs, inputs, inputs.new_tensor(0.0), return_features=True, **kw
+            ).cpu()
+        if task == "albatross":
+            embedding = embedding.mean(0, keepdim=True)
+            labels = labels.reshape(1, -1)
+            if row["split"] == "test":
+                test_groups.append(row.get("group", str(row["path"])))
+        else:
+            labels = labels.reshape(-1, 1)
+            if not ((labels == -1) | (labels == 0) | (labels == 1)).all():
+                raise ValueError("Expected {-1,0,1} PU labels")
+        if labels.shape[0] != len(embedding):
+            raise ValueError("Probe label alignment")
+        sets.setdefault(row["split"], []).append((embedding, labels))
+
+    return fit_linear_probe(sets, test_groups, task, prior, epochs, seed, patience)

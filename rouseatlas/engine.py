@@ -28,6 +28,7 @@ def predict(
     bb_obs=None,
     return_aux=False,
     seq_override=None,
+    plm_feat=None,
 ):
     ctx = torch.autocast("cuda", dtype=torch.bfloat16) if xt.is_cuda else nullcontext()
     seq = s["seq_target"] if seq_override is None else seq_override
@@ -43,6 +44,7 @@ def predict(
             seq_state=seq_state,
             bb_obs=bb_obs,
             return_aux=return_aux,
+            plm_feat=plm_feat,
         )
 
 
@@ -175,6 +177,7 @@ def loss(
     context_mode="free",
     backbone_stage0=False,
     omni=False,
+    plm_cache=None,
 ):
     rng = torch.Generator().manual_seed(seed)
     eff_ctx = context_mode
@@ -190,12 +193,19 @@ def loss(
         # 50% forward known-sequence view (Task 1), 50% inverse/domain unknown-IDR view (Task 2/3).
         input_known = torch.ones_like(s["seq_known_mask"], dtype=torch.bool)
         eval_unk = torch.zeros_like(s["seq_known_mask"], dtype=torch.bool)
+    plm_feat = None
+    if plm_cache is not None and model.cfg.plm_dim > 0:
+        from .plm import load_plm_features
+
+        plm_feat = load_plm_features(
+            plm_cache, s["seq_target"], input_known, s["ca"].device, model.cfg.plm_dim
+        )
     req_kobs = (
         0
         if (model.cfg.level == "none" or eff_kobs == 0)
         else (1 if model.cfg.level == "repeat64" else eff_kobs)
     )
-    if omni:
+    if omni or bool(s.get("variable_kobs", False)):
         req_kobs = min(req_kobs, int((s["role"] == 0).sum().item()))
     ids, selected, held = draw(s, req_kobs, slots, rng)
     restrict_idr = eff_ctx != "free" or ("template" in s)
@@ -236,6 +246,7 @@ def loss(
         seq_state=seq_state,
         bb_obs=bb_obs,
         return_aux=True,
+        plm_feat=plm_feat,
     )
     mean, var, valid = targets(s, held)
     pair = torch.triu(torch.ones_like(mean, dtype=torch.bool), diagonal=1)
@@ -293,7 +304,17 @@ def loss(
 
 @torch.no_grad()
 def sample_sequence(
-    model, s, obs, bb_obs, dom, input_known, eval_unk, slots, steps, seed
+    model,
+    s,
+    obs,
+    bb_obs,
+    dom,
+    input_known,
+    eval_unk,
+    slots,
+    steps,
+    seed,
+    plm_feat=None,
 ):
     """Sample a single coherent sequence and full [L, 20] posterior via BFN / MDLM / AR."""
     device = s["ca"].device
@@ -318,7 +339,16 @@ def sample_sequence(
         }
         # Extract target-blind trunk context once, then roll out causal AR steps.
         _, aux = predict(
-            model, s, obs, xt_neutral, t_zero, domain=dom, seq_state=state, bb_obs=bb_obs, return_aux=True
+            model,
+            s,
+            obs,
+            xt_neutral,
+            t_zero,
+            domain=dom,
+            seq_state=state,
+            bb_obs=bb_obs,
+            return_aux=True,
+            plm_feat=plm_feat,
         )
         h_ctx = aux[-1]["h"].float()
         unk_positions = torch.where(~input_known)[0].tolist()
@@ -352,8 +382,16 @@ def sample_sequence(
                 "is_masked": (~input_known).float() * (1.0 - prec_val),
             }
             _, aux = predict(
-                model, s, obs, xt_neutral, xt_neutral.new_tensor(float(s_grid[j])),
-                domain=dom, seq_state=state, bb_obs=bb_obs, return_aux=True
+                model,
+                s,
+                obs,
+                xt_neutral,
+                xt_neutral.new_tensor(float(s_grid[j])),
+                domain=dom,
+                seq_state=state,
+                bb_obs=bb_obs,
+                return_aux=True,
+                plm_feat=plm_feat,
             )
             probs = aux[-1]["seq_logits"].softmax(-1)
             posterior = torch.where(input_known[:, None], onehot_known, probs)
@@ -379,8 +417,16 @@ def sample_sequence(
                 "is_masked": masked.float(),
             }
             _, aux = predict(
-                model, s, obs, xt_neutral, xt_neutral.new_tensor(j / max(1, steps)),
-                domain=dom, seq_state=state, bb_obs=bb_obs, return_aux=True
+                model,
+                s,
+                obs,
+                xt_neutral,
+                xt_neutral.new_tensor(j / max(1, steps)),
+                domain=dom,
+                seq_state=state,
+                bb_obs=bb_obs,
+                return_aux=True,
+                plm_feat=plm_feat,
             )
             probs = aux[-1]["seq_logits"].softmax(-1)
             if j == 0:
@@ -420,6 +466,7 @@ def sample(
     bb_obs=None,
     seq_override=None,
     return_bb=False,
+    plm_feat=None,
 ):
     if steps < 2 or slots < 1 or tau_max <= 0:
         raise ValueError(
@@ -447,6 +494,7 @@ def sample(
             bb_obs=bb_obs,
             return_aux=True,
             seq_override=seq_override,
+            plm_feat=plm_feat,
         )
         pred, macro = outputs[-1]
         bb_pred = aux[-1]["bb_coords"]
@@ -485,13 +533,23 @@ def evaluate(
     topology="C",
     dump_archive=None,
     cell_id="",
+    plm_cache=None,
 ):
     input_known, eval_unk, dom, eff_kobs = resolve_context(s, context_mode, kobs)
+    plm_feat = None
+    if plm_cache is not None and getattr(model.cfg, "plm_dim", 0) > 0:
+        from .plm import load_plm_features
+
+        plm_feat = load_plm_features(
+            plm_cache, s["seq_target"], input_known, s["ca"].device, model.cfg.plm_dim
+        )
     req_kobs = (
         0
         if (model.cfg.level == "none" or eff_kobs == 0)
         else (1 if model.cfg.level == "repeat64" else eff_kobs)
     )
+    if bool(s.get("variable_kobs", False)):
+        req_kobs = min(req_kobs, int((s["role"] == 0).sum().item()))
     ids, _, held = draw(
         s,
         req_kobs,
@@ -507,7 +565,17 @@ def evaluate(
     seq_state_for_3d = None
     if model.cfg.sequence != "fixed":
         sampled_seq, posterior = sample_sequence(
-            model, s, obs, bb_obs, dom, input_known, eval_unk, slots, steps, seed
+            model,
+            s,
+            obs,
+            bb_obs,
+            dom,
+            input_known,
+            eval_unk,
+            slots,
+            steps,
+            seed,
+            plm_feat=plm_feat,
         )
         if topology == "B":
             # Sequence-free / marginal conformer sampling (slots do not share a locked discrete sequence).
@@ -556,6 +624,7 @@ def evaluate(
         bb_obs=bb_obs,
         seq_override=seq_override,
         return_bb=True,
+        plm_feat=plm_feat,
     )
     true = s["ca"][held]
     w, _ = block_weights(s, held)

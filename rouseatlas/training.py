@@ -72,6 +72,7 @@ def validate(
     context_mode="free",
     backbone_stage0=False,
     omni=False,
+    plm_cache=None,
 ):
     model.eval()
     values = []
@@ -90,6 +91,7 @@ def validate(
                     context_mode=context_mode,
                     backbone_stage0=backbone_stage0,
                     omni=omni,
+                    plm_cache=plm_cache,
                 ).item()
             )
     finally:
@@ -104,6 +106,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
     fixed_steps = getattr(args, "fixed_steps", False)
     backbone_stage0 = getattr(args, "backbone_stage0", False)
     omni = getattr(args, "omni", False)
+    plm_cache = getattr(args, "plm_cache", None)
     if not valid_rows and not fixed_steps:
         raise ValueError("A validation split is required for checkpoint selection")
     task = 0 if omni else config["cell"]["task"]
@@ -130,6 +133,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
         checkpoint_selection="final_step" if fixed_steps else "validation",
         backbone_stage0=backbone_stage0,
         omni=omni,
+        plm_cache=None if plm_cache is None else str(plm_cache),
         training_groups=sorted({r["group"] for r in train_rows}),
         split_hash=hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest(),
     )
@@ -162,6 +166,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
                 context_mode=context_mode,
                 backbone_stage0=backbone_stage0,
                 omni=omni,
+                plm_cache=plm_cache,
             )
             if not torch.isfinite(obj):
                 raise FloatingPointError("Nonfinite training objective")
@@ -199,6 +204,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
                 context_mode=context_mode,
                 backbone_stage0=backbone_stage0,
                 omni=omni,
+                plm_cache=plm_cache,
             )
             if metrics["val_loss"] < best:
                 best = metrics["val_loss"]

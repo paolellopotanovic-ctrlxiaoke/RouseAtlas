@@ -208,6 +208,9 @@ def load(path, device, task=1):
         s["bb_ncaco"] = bb
     if raw_bb is not None and raw_bb.abs().max().item() > 0.0:
         s["bb_stage0"] = raw_bb
+    s["variable_kobs"] = torch.tensor(
+        "allatom_bioemu_s08" in str(path), dtype=torch.bool, device=device
+    )
     s["ca"] = ca
     return s
 

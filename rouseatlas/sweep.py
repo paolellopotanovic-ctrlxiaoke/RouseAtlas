@@ -15,7 +15,7 @@ from .model import Config, EnsemblePosterior
 from .release import TABLES, release_root, release_routes
 
 
-def choose_width(cell, target, tolerance, surface_dim=0):
+def choose_width(cell, target, tolerance, surface_dim=0, plm_dim=0):
     candidates = []
     with torch.device("meta"):
         for width in range(
@@ -36,6 +36,7 @@ def choose_width(cell, target, tolerance, surface_dim=0):
                     surface_dim=surface_dim,
                     sequence=cell.sequence,
                     backbone=cell.backbone,
+                    plm_dim=plm_dim,
                 )
             )
             count = sum(p.numel() for p in model.parameters())
@@ -73,6 +74,9 @@ def main():
     p.add_argument("--patience", type=int, default=5)
     p.add_argument("--valid-every", type=int, default=50)
     p.add_argument("--init-checkpoint", type=Path)
+    p.add_argument("--plm-cache", type=Path)
+    p.add_argument("--plm-dim", type=int, default=0)
+    p.add_argument("--lt30-eval", action="store_true")
     args = p.parse_args()
     if args.target_params is not None and args.target_params < 1:
         p.error("target-params must be positive")
@@ -115,6 +119,11 @@ def main():
     train_sets = {}
     args.out.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, "-m", "rouseatlas.cli"]
+    eff_plm_dim = args.plm_dim
+    if eff_plm_dim == 0 and args.plm_cache is not None:
+        from .plm import infer_plm_dim
+
+        eff_plm_dim = infer_plm_dim(args.plm_cache)
     for c in selected:
         key = c.record()["id"]
         path, kobs, fixed_steps = routes[key]
@@ -127,7 +136,7 @@ def main():
             else args.surface_dim
         )
         width = (
-            choose_width(c, args.target_params, args.tolerance, eff_surf)
+            choose_width(c, args.target_params, args.tolerance, eff_surf, eff_plm_dim)
             if args.target_params
             else args.width
         )
@@ -143,12 +152,17 @@ def main():
                 "--seed",
                 str(seed),
             ]
+            plm_args = (
+                ["--plm-cache", str(args.plm_cache)] if args.plm_cache is not None else []
+            )
             subprocess.run(
                 cmd
                 + [
                     "train",
                     "--surface-dim",
                     str(args.surface_dim),
+                    "--plm-dim",
+                    str(eff_plm_dim),
                     "--grad-accum",
                     str(args.grad_accum),
                     "--workers",
@@ -178,6 +192,7 @@ def main():
                     if args.init_checkpoint
                     else []
                 )
+                + plm_args
                 + common,
                 check=True,
             )
@@ -191,10 +206,28 @@ def main():
                         "--nfe",
                         str(args.nfe),
                     ]
+                    + plm_args
                     + common,
                     stdout=out,
                     check=True,
                 )
+            if args.lt30_eval:
+                with (folder / "test_lt30.jsonl").open("w") as out_lt30:
+                    subprocess.run(
+                        cmd
+                        + [
+                            "eval",
+                            "--checkpoint",
+                            str(folder / "model.pt"),
+                            "--nfe",
+                            str(args.nfe),
+                            "--lt30-only",
+                        ]
+                        + plm_args
+                        + common,
+                        stdout=out_lt30,
+                        check=True,
+                    )
 
 
 if __name__ == "__main__":
