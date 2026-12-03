@@ -465,5 +465,59 @@ class BenchmarksAndPLMTests(unittest.TestCase):
                 self.assertEqual(len(json.loads(p_out.read_text())["mae_per_target"]), 2)
 
 
+            # Verify long-chain (>=320 residues) block checkpointing runs cleanly in 24GB-safe mode.
+            n_long = 330
+            m_long = EnsemblePosterior(Config(width=16, core=1, loops=2))
+            seq_l = torch.arange(n_long) % 20
+            obs_l = (torch.zeros(n_long, 6), torch.zeros(n_long, n_long, 60))
+            xt_l = torch.randn(2, n_long, 3)
+            out_l = m_long(seq_l, None, obs_l, xt_l, torch.tensor(0.5))[-1][0]
+            out_l.square().mean().backward()
+            self.assertIsNotNone(m_long.blocks[0].qkv.weight.grad if hasattr(m_long.blocks[0], "qkv") else m_long.blocks[0].contour.qkv.weight.grad)
+
+            # Verify multi-device sweep worker pool + --resume idempotence.
+            sw_out = Path(tmp) / "multi_sweep"
+            t1_cells = [c.record()["id"] for c in list(cells(1, "controlled"))[:2]]
+            t1_dir = Path(tmp) / "t1_sw"
+            demo(t1_dir, task=1)
+            for _ in range(2):
+                subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "rouseatlas.sweep",
+                        "--manifest",
+                        str(t1_dir / "manifest.csv"),
+                        "--cells",
+                        *t1_cells,
+                        "--seeds",
+                        "2026",
+                        "--devices",
+                        "cpu",
+                        "cpu",
+                        "--resume",
+                        "--steps",
+                        "1",
+                        "--grad-accum",
+                        "1",
+                        "--workers",
+                        "0",
+                        "--valid-every",
+                        "1",
+                        "--nfe",
+                        "2",
+                        "--slots",
+                        "2",
+                        "--width",
+                        "16",
+                        "--out",
+                        str(sw_out),
+                    ],
+                    check=True,
+                )
+            for cid in t1_cells:
+                self.assertTrue((sw_out / f"{cid}-2026/test.jsonl").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

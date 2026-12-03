@@ -65,6 +65,12 @@ def main():
     p.add_argument("--slots", type=int, default=8)
     p.add_argument("--width", type=int, default=64)
     p.add_argument("--device", default="cuda")
+    p.add_argument(
+        "--devices",
+        nargs="+",
+        help="Optional multi-GPU worker pool, e.g. --devices cuda:0 cuda:1",
+    )
+    p.add_argument("--resume", action="store_true")
     p.add_argument("--target-params", type=int)
     p.add_argument("--tolerance", type=float, default=0.025)
     p.add_argument("--surface-dim", type=int, default=0)
@@ -116,6 +122,10 @@ def main():
                     )
                 )
         return
+    from concurrent.futures import ThreadPoolExecutor
+    import queue
+    import shutil
+
     train_sets = {}
     args.out.mkdir(parents=True, exist_ok=True)
     cmd = [sys.executable, "-m", "rouseatlas.cli"]
@@ -124,6 +134,7 @@ def main():
         from .plm import infer_plm_dim
 
         eff_plm_dim = infer_plm_dim(args.plm_cache)
+    jobs = []
     for c in selected:
         key = c.record()["id"]
         path, kobs, fixed_steps = routes[key]
@@ -141,12 +152,28 @@ def main():
             else args.width
         )
         for seed in args.seeds:
-            folder = args.out / f"{key}-{seed}"
+            jobs.append((key, path, kobs, fixed_steps, width, seed))
+
+    devices = list(args.devices) if args.devices else [args.device]
+    dev_pool = queue.Queue()
+    for dev in devices:
+        dev_pool.put(dev)
+
+    def run_job(job):
+        key, path, kobs, fixed_steps, width, seed = job
+        folder = args.out / f"{key}-{seed}"
+        done_marker = folder / ("test_lt30.jsonl" if args.lt30_eval else "test.jsonl")
+        if args.resume and done_marker.is_file() and done_marker.stat().st_size > 0:
+            return
+        if args.resume and folder.exists() and not (folder / "model.pt").is_file():
+            shutil.rmtree(folder)
+        dev = dev_pool.get()
+        try:
             common = [
                 "--manifest",
                 str(path),
                 "--device",
-                args.device,
+                str(dev),
                 "--slots",
                 str(args.slots),
                 "--seed",
@@ -155,47 +182,48 @@ def main():
             plm_args = (
                 ["--plm-cache", str(args.plm_cache)] if args.plm_cache is not None else []
             )
-            subprocess.run(
-                cmd
-                + [
-                    "train",
-                    "--surface-dim",
-                    str(args.surface_dim),
-                    "--plm-dim",
-                    str(eff_plm_dim),
-                    "--grad-accum",
-                    str(args.grad_accum),
-                    "--workers",
-                    str(args.workers),
-                    "--warmup-steps",
-                    str(args.warmup_steps),
-                    "--patience",
-                    str(args.patience),
-                    "--valid-every",
-                    str(args.valid_every),
-                    "--out",
-                    str(folder),
-                    "--steps",
-                    str(args.steps),
-                    "--suite",
-                    args.suite,
-                    "--cell",
-                    key,
-                    "--width",
-                    str(width),
-                    "--kobs",
-                    str(kobs),
-                ]
-                + (["--fixed-steps"] if fixed_steps else [])
-                + (
-                    ["--init-checkpoint", str(args.init_checkpoint)]
-                    if args.init_checkpoint
-                    else []
+            if not (args.resume and (folder / "model.pt").is_file()):
+                subprocess.run(
+                    cmd
+                    + [
+                        "train",
+                        "--surface-dim",
+                        str(args.surface_dim),
+                        "--plm-dim",
+                        str(eff_plm_dim),
+                        "--grad-accum",
+                        str(args.grad_accum),
+                        "--workers",
+                        str(args.workers),
+                        "--warmup-steps",
+                        str(args.warmup_steps),
+                        "--patience",
+                        str(args.patience),
+                        "--valid-every",
+                        str(args.valid_every),
+                        "--out",
+                        str(folder),
+                        "--steps",
+                        str(args.steps),
+                        "--suite",
+                        args.suite,
+                        "--cell",
+                        key,
+                        "--width",
+                        str(width),
+                        "--kobs",
+                        str(kobs),
+                    ]
+                    + (["--fixed-steps"] if fixed_steps else [])
+                    + (
+                        ["--init-checkpoint", str(args.init_checkpoint)]
+                        if args.init_checkpoint
+                        else []
+                    )
+                    + plm_args
+                    + common,
+                    check=True,
                 )
-                + plm_args
-                + common,
-                check=True,
-            )
             with (folder / "test.jsonl").open("w") as out:
                 subprocess.run(
                     cmd
@@ -228,6 +256,12 @@ def main():
                         stdout=out_lt30,
                         check=True,
                     )
+        finally:
+            dev_pool.put(dev)
+
+    with ThreadPoolExecutor(max_workers=len(devices)) as pool:
+        for _ in pool.map(run_job, jobs):
+            pass
 
 
 if __name__ == "__main__":

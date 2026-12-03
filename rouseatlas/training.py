@@ -103,6 +103,11 @@ def validate(
 
 
 def fit(model, train_rows, valid_rows, args, config, save):
+    import torch.distributed as dist
+
+    is_dist = dist.is_available() and dist.is_initialized()
+    rank = dist.get_rank() if is_dist else 0
+    world_size = dist.get_world_size() if is_dist else 1
     fixed_steps = getattr(args, "fixed_steps", False)
     backbone_stage0 = getattr(args, "backbone_stage0", False)
     omni = getattr(args, "omni", False)
@@ -111,8 +116,14 @@ def fit(model, train_rows, valid_rows, args, config, save):
         raise ValueError("A validation split is required for checkpoint selection")
     task = 0 if omni else config["cell"]["task"]
     context_mode = config["cell"]["context"]
+    local_accum = max(1, math.ceil(args.grad_accum / world_size))
     optim = torch.optim.AdamW(model.parameters(), lr=args.lr)
-    stream = ChainStream(train_rows, args.steps * args.grad_accum, args.seed, task=task)
+    stream = ChainStream(
+        train_rows,
+        args.steps * local_accum,
+        args.seed + rank * 100003,
+        task=task,
+    )
     loader = iter(
         DataLoader(
             stream,
@@ -125,7 +136,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
     out = Path(args.out)
     config.update(
         architecture_version=2,
-        grad_accum=args.grad_accum,
+        grad_accum=local_accum * world_size,
         workers=args.workers,
         warmup_steps=min(args.warmup_steps, args.steps),
         patience=args.patience,
@@ -147,10 +158,11 @@ def fit(model, train_rows, valid_rows, args, config, save):
         for group in optim.param_groups:
             group["lr"] = lr
         running = 0.0
-        for _ in range(args.grad_accum):
+        step_tokens = 0
+        for _ in range(local_accum):
             group, seed, s = next(loader)
             torch.manual_seed(seed)
-            tokens += s["seq_target"].numel() * args.slots
+            step_tokens += s["seq_target"].numel() * args.slots
             schedule.update(
                 json.dumps(
                     [group, seed, s["frame_id"].tolist(), s["role"].tolist()]
@@ -170,8 +182,24 @@ def fit(model, train_rows, valid_rows, args, config, save):
             )
             if not torch.isfinite(obj):
                 raise FloatingPointError("Nonfinite training objective")
-            (obj / args.grad_accum).backward()
-            running += obj.detach().item() / args.grad_accum
+            (obj / local_accum).backward()
+            running += obj.detach().item() / local_accum
+        if is_dist:
+            for p in model.parameters():
+                if not p.requires_grad:
+                    continue
+                if p.grad is None:
+                    p.grad = torch.zeros_like(p)
+                dist.all_reduce(p.grad, op=dist.ReduceOp.SUM)
+                p.grad.div_(world_size)
+            stats_t = torch.tensor(
+                [running, float(step_tokens)], dtype=torch.float64, device=args.device
+            )
+            dist.all_reduce(stats_t, op=dist.ReduceOp.SUM)
+            running = float(stats_t[0].item() / world_size)
+            tokens += int(round(stats_t[1].item()))
+        else:
+            tokens += step_tokens
         norm = torch.nn.utils.clip_grad_norm_(
             model.parameters(), 1.0, error_if_nonfinite=True
         )
@@ -188,33 +216,44 @@ def fit(model, train_rows, valid_rows, args, config, save):
             train_tokens=tokens,
             train_schedule=schedule.hexdigest(),
         )
+        stop_now = False
         if fixed_steps:
-            if step == args.steps:
+            if step == args.steps and rank == 0:
                 config.update(best_step=step)
                 save(dict(model=model.state_dict(), **config), out / "model.pt")
         elif step % args.valid_every == 0 or step == args.steps:
-            metrics["val_loss"] = validate(
-                model,
-                valid_rows,
-                config["kobs"],
-                args.slots,
-                args.seed,
-                args.device,
-                task=task,
-                context_mode=context_mode,
-                backbone_stage0=backbone_stage0,
-                omni=omni,
-                plm_cache=plm_cache,
-            )
-            if metrics["val_loss"] < best:
-                best = metrics["val_loss"]
-                stale = 0
-                config.update(best_step=step, best_val_loss=best)
-                save(dict(model=model.state_dict(), **config), out / "model.pt")
-            else:
-                stale += 1
-        with (out / "train.jsonl").open("a") as stream_out:
-            print(json.dumps(metrics), file=stream_out)
-        if stale >= args.patience:
+            if rank == 0:
+                metrics["val_loss"] = validate(
+                    model,
+                    valid_rows,
+                    config["kobs"],
+                    args.slots,
+                    args.seed,
+                    args.device,
+                    task=task,
+                    context_mode=context_mode,
+                    backbone_stage0=backbone_stage0,
+                    omni=omni,
+                    plm_cache=plm_cache,
+                )
+                if metrics["val_loss"] < best:
+                    best = metrics["val_loss"]
+                    stale = 0
+                    config.update(best_step=step, best_val_loss=best)
+                    save(dict(model=model.state_dict(), **config), out / "model.pt")
+                else:
+                    stale += 1
+                stop_now = stale >= args.patience
+            if is_dist:
+                stop_flag = [stop_now]
+                dist.broadcast_object_list(stop_flag, src=0)
+                stop_now = bool(stop_flag[0])
+        else:
+            stop_now = stale >= args.patience
+        if rank == 0:
+            with (out / "train.jsonl").open("a") as stream_out:
+                print(json.dumps(metrics), file=stream_out)
+        if stop_now:
             break
-    (out / "run.json").write_text(json.dumps(config, indent=2))
+    if rank == 0:
+        (out / "run.json").write_text(json.dumps(config, indent=2))

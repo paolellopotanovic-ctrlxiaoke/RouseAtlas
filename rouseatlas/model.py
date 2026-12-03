@@ -387,7 +387,10 @@ class EnsemblePosterior(nn.Module):
                 phys_prev = phys_now
             z = z + gate * (zanchor - z)
             for block in self.blocks:
-                h, z = block(h, z, clock)
+                if self.training and torch.is_grad_enabled() and n >= 320:
+                    h, z = checkpoint(block, h, z, clock, use_reentrant=False)
+                else:
+                    h, z = block(h, z, clock)
             seq_logits = None
             if self.cfg.sequence in {"BFN", "MDLM"}:
                 seq_logits = self.seq_head(h).float()

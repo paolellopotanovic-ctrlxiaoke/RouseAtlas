@@ -114,6 +114,19 @@ def train(args):
         plm_dim=plm_dim,
     )
     seed_all(args.seed)
+    import os
+    import torch.distributed as dist
+
+    world_size = int(os.environ.get("WORLD_SIZE", "1"))
+    rank = int(os.environ.get("RANK", "0"))
+    local_rank = int(os.environ.get("LOCAL_RANK", "0"))
+    if world_size > 1 and not dist.is_initialized():
+        if torch.cuda.is_available() and str(args.device).startswith("cuda"):
+            torch.cuda.set_device(local_rank)
+            args.device = f"cuda:{local_rank}"
+            dist.init_process_group(backend="nccl")
+        else:
+            dist.init_process_group(backend="gloo")
     model = EnsemblePosterior(cfg).to(args.device)
     if prev is not None:
         own = model.state_dict()
@@ -124,7 +137,10 @@ def train(args):
         }
         model.load_state_dict(compat, strict=False)
     out = Path(args.out)
-    out.mkdir(parents=True, exist_ok=False)
+    if rank == 0:
+        out.mkdir(parents=True, exist_ok=False)
+    if world_size > 1:
+        dist.barrier()
     config = {
         "cell": cell.record(),
         "config": asdict(cfg),
@@ -134,20 +150,26 @@ def train(args):
         "init_checkpoint": None if init_ckpt is None else str(init_ckpt),
         "slots": args.slots,
         "steps": args.steps,
+        "world_size": world_size,
         "parameters": sum(p.numel() for p in model.parameters()),
         "lr": args.lr,
         "device": str(args.device),
         "torch_version": str(torch.__version__),
     }
-    (out / "run.json").write_text(json.dumps(config, indent=2))
-    fit(
-        model,
-        train_rows,
-        [r for r in rows if r["split"] == "valid"],
-        args,
-        config,
-        save,
-    )
+    if rank == 0:
+        (out / "run.json").write_text(json.dumps(config, indent=2))
+    try:
+        fit(
+            model,
+            train_rows,
+            [r for r in rows if r["split"] == "valid"],
+            args,
+            config,
+            save,
+        )
+    finally:
+        if world_size > 1 and dist.is_initialized():
+            dist.destroy_process_group()
 
 
 def restored(args):
