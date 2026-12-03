@@ -26,14 +26,18 @@ def resolve(task, suite, cell_id):
     raise ValueError(f"Unknown experiment cell {cell_id}")
 
 
-def infer_surface_dim(rows, cell, explicit_dim):
-    if explicit_dim > 0 or cell.context not in {"domain_surface", "sparse_hint"}:
+def infer_surface_dim(rows, cell, explicit_dim, omni=False):
+    if explicit_dim > 0 or (
+        not omni and cell.context not in {"domain_surface", "sparse_hint"}
+    ):
         return explicit_dim
     import numpy as np
 
-    with np.load(rows[0]["path"], allow_pickle=False) as archive:
-        if "dom_surf_feat" in archive and archive["dom_surf_feat"].ndim == 2:
-            return int(archive["dom_surf_feat"].shape[1])
+    step = max(1, len(rows) // 128)
+    for row in rows[::step]:
+        with np.load(row["path"], allow_pickle=False) as archive:
+            if "dom_surf_feat" in archive and archive["dom_surf_feat"].ndim == 2:
+                return int(archive["dom_surf_feat"].shape[1])
     return 0
 
 
@@ -54,11 +58,18 @@ def train(args):
     train_rows = [r for r in rows if r["split"] == "train"]
     if not train_rows:
         raise ValueError("Empty training split")
-    cell = resolve(getattr(args, "task", None), args.suite, args.cell)
+    omni = getattr(args, "omni", False)
+    cell = resolve(
+        (2 if getattr(args, "task", None) is None else args.task)
+        if omni
+        else getattr(args, "task", None),
+        args.suite,
+        args.cell,
+    )
     override = getattr(args, "kobs", None)
     kobs = cell.kobs if override is None else override
     root = release_root(args.manifest)
-    if root is not None:
+    if root is not None and not omni:
         relative = Path(args.manifest).resolve().relative_to(root)
         if relative.parts[0] == "task3_atlas_replicate_roles":
             if (
@@ -68,7 +79,7 @@ def train(args):
                 raise ValueError(
                     "ATLAS pairs require fixed steps and the matching observation manifest"
                 )
-    surface_dim = infer_surface_dim(train_rows, cell, args.surface_dim)
+    surface_dim = infer_surface_dim(train_rows, cell, args.surface_dim, omni=omni)
     cfg = Config(
         width=args.width,
         core=cell.core,
@@ -79,8 +90,10 @@ def train(args):
         communicate=cell.topology == "C",
         physics=cell.physics,
         surface_dim=surface_dim,
-        sequence=cell.sequence,
-        backbone=cell.backbone or getattr(args, "backbone_stage0", False),
+        sequence=("BFN" if cell.sequence == "fixed" else cell.sequence)
+        if omni
+        else cell.sequence,
+        backbone=cell.backbone or omni or getattr(args, "backbone_stage0", False),
     )
     seed_all(args.seed)
     model = EnsemblePosterior(cfg).to(args.device)
@@ -166,6 +179,7 @@ def main():
     tr.add_argument("--fixed-steps", action="store_true")
     tr.add_argument("--kobs", type=int, choices=(0, 1, 4, 8, 16, 64))
     tr.add_argument("--backbone-stage0", action="store_true")
+    tr.add_argument("--omni", action="store_true")
     tr.add_argument("--init-checkpoint", type=Path)
     tr.add_argument("--suite", choices=("controlled", "full"), default="controlled")
     tr.add_argument("--cell")
@@ -176,6 +190,7 @@ def main():
     ev.add_argument("--split", choices=("valid", "test"), default="test")
     ev.add_argument("--nfe", type=int, default=32)
     ev.add_argument("--loops", type=int)
+    ev.add_argument("--task", type=int, choices=(1, 2, 3))
     ev.add_argument("--dump-dir", type=Path)
     pr = sub.add_parser("probe")
     pr.add_argument(
@@ -257,9 +272,14 @@ def main():
             manifest_hash = hashlib.sha256(
                 Path(args.manifest).read_bytes()
             ).hexdigest()
-            if root is not None and (
-                state.get("data_release") != root.name
-                or state["split_hash"] != manifest_hash
+            is_omni = bool(state.get("omni", False))
+            if (
+                root is not None
+                and not is_omni
+                and (
+                    state.get("data_release") != root.name
+                    or state["split_hash"] != manifest_hash
+                )
             ):
                 raise ValueError(
                     "V4.5 evaluation requires the same verified manifest as the checkpoint"
@@ -269,14 +289,32 @@ def main():
                 raise ValueError("Evaluation group seen during pretraining")
             if not selected:
                 raise ValueError("Empty evaluation split")
-            task = state["cell"].get("task", 1)
-            context_mode = state["cell"].get("context", "free")
+            task = (
+                args.task
+                if getattr(args, "task", None) is not None
+                else (0 if is_omni else state["cell"].get("task", 1))
+            )
+            base_ctx = state["cell"].get("context", "free")
             topology = state["cell"].get("topology", "C")
             if args.dump_dir is not None:
                 args.dump_dir.mkdir(parents=True, exist_ok=True)
             for i, row in enumerate(selected):
                 seed_all(args.seed + i)
                 s = load(row["path"], args.device, task=task)
+                eff_kobs = (
+                    min(state["kobs"], int((s["role"] == 0).sum().item()))
+                    if is_omni
+                    else state["kobs"]
+                )
+                context_mode = (
+                    (
+                        ("domain_surface" if "dom_surf_feat" in s else "domain_ca")
+                        if (s["region_id"] > 0).any()
+                        else "free"
+                    )
+                    if (is_omni and base_ctx == "free")
+                    else base_ctx
+                )
                 dump_path = (
                     None
                     if args.dump_dir is None
@@ -285,7 +323,7 @@ def main():
                 metrics = evaluate(
                     model,
                     s,
-                    state["kobs"],
+                    eff_kobs,
                     args.slots,
                     args.nfe,
                     args.seed + i,

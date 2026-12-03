@@ -335,6 +335,61 @@ def convert_bioemu_allatom(args):
     print(json.dumps({"converted_systems": len(manifest_rows), "out": str(out)}))
 
 
+def build_unified_manifest(args):
+    """Merge S01 (+1,912 long chains if enrolled), AlphaFlex, and ATLAS into one master manifest.csv."""
+    root = Path(args.release_root).resolve()
+    if root.name != "ROUSEATLAS_V45":
+        raise ValueError("--release-root must point to ROUSEATLAS_V45")
+    s01_lc = root / "s01_task1_task2/manifest_longchain.csv"
+    s01_src = s01_lc if s01_lc.exists() else (root / "s01_task1_task2/manifest_all.csv")
+    sources = [
+        s01_src,
+        root / "task3_alphaflex/manifest_all.csv",
+        root / "task3_atlas_replicate_roles/manifest_k1.csv",
+    ]
+    for extra in args.extra_manifest or []:
+        sources.append(Path(extra).resolve())
+
+    merged = []
+    seen_paths = set()
+    group_splits = {}
+    for src in sources:
+        if not src.exists():
+            raise FileNotFoundError(f"Missing component manifest: {src}")
+        with src.open() as stream:
+            for row in csv.DictReader(stream):
+                abs_sample = (src.parent / row["path"]).resolve()
+                rel_to_root = str(abs_sample.relative_to(root))
+                if rel_to_root in seen_paths:
+                    continue
+                seen_paths.add(rel_to_root)
+                grp, sp = row["group"], row["split"]
+                if group_splits.setdefault(grp, sp) != sp:
+                    raise ValueError(f"Cross-split homology conflict on group {grp}")
+                merged.append({"path": rel_to_root, "group": grp, "split": sp})
+
+    out_csv = root / "manifest_unified.csv"
+    with out_csv.open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["path", "group", "split"], lineterminator="\n")
+        w.writeheader()
+        w.writerows(merged)
+    by_split = {
+        sp: sum(1 for r in merged if r["split"] == sp)
+        for sp in ("train", "valid", "test")
+    }
+    print(
+        json.dumps(
+            {
+                "manifest": str(out_csv),
+                "total_samples": len(merged),
+                "unique_groups": len(group_splits),
+                "by_split": by_split,
+                "included_sources": [str(s.relative_to(root)) if s.is_relative_to(root) else str(s) for s in sources],
+            }
+        )
+    )
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -350,11 +405,17 @@ def main():
     aa.add_argument("--release-root", type=Path)
     aa.add_argument("--limit", type=int)
 
+    uni = sub.add_parser("unified")
+    uni.add_argument("--release-root", required=True, type=Path)
+    uni.add_argument("--extra-manifest", nargs="*", type=Path)
+
     args = p.parse_args()
     if args.cmd == "longchain":
         enroll_longchain(args)
-    else:
+    elif args.cmd == "bioemu-allatom":
         convert_bioemu_allatom(args)
+    else:
+        build_unified_manifest(args)
 
 
 if __name__ == "__main__":

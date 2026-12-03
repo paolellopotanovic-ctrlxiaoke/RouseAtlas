@@ -45,6 +45,7 @@ def validate(
     task=1,
     context_mode="free",
     backbone_stage0=False,
+    omni=False,
 ):
     model.eval()
     values = []
@@ -52,7 +53,7 @@ def validate(
         for index, row in enumerate(rows):
             item_seed = seed + index
             torch.manual_seed(item_seed)
-            sample = load(row["path"], device, task=task)
+            sample = load(row["path"], device, task=0 if omni else task)
             values.append(
                 loss(
                     model,
@@ -62,6 +63,7 @@ def validate(
                     item_seed,
                     context_mode=context_mode,
                     backbone_stage0=backbone_stage0,
+                    omni=omni,
                 ).item()
             )
     finally:
@@ -75,9 +77,10 @@ def validate(
 def fit(model, train_rows, valid_rows, args, config, save):
     fixed_steps = getattr(args, "fixed_steps", False)
     backbone_stage0 = getattr(args, "backbone_stage0", False)
+    omni = getattr(args, "omni", False)
     if not valid_rows and not fixed_steps:
         raise ValueError("A validation split is required for checkpoint selection")
-    task = config["cell"]["task"]
+    task = 0 if omni else config["cell"]["task"]
     context_mode = config["cell"]["context"]
     optim = torch.optim.AdamW(model.parameters(), lr=args.lr)
     stream = ChainStream(train_rows, args.steps * args.grad_accum, args.seed, task=task)
@@ -100,6 +103,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
         valid_every=args.valid_every,
         checkpoint_selection="final_step" if fixed_steps else "validation",
         backbone_stage0=backbone_stage0,
+        omni=omni,
         training_groups=sorted({r["group"] for r in train_rows}),
         split_hash=hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest(),
     )
@@ -131,6 +135,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
                 seed,
                 context_mode=context_mode,
                 backbone_stage0=backbone_stage0,
+                omni=omni,
             )
             if not torch.isfinite(obj):
                 raise FloatingPointError("Nonfinite training objective")
@@ -167,6 +172,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
                 task=task,
                 context_mode=context_mode,
                 backbone_stage0=backbone_stage0,
+                omni=omni,
             )
             if metrics["val_loss"] < best:
                 best = metrics["val_loss"]

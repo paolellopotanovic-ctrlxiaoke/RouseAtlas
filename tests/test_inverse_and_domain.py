@@ -413,3 +413,102 @@ class InverseAndDomainSuite(unittest.TestCase):
             self.assertIsNotNone(m.bb_quat.weight.grad)
             self.assertGreater(m.bb_quat.weight.grad.abs().max().item(), 0.0)
             self.assertEqual(m.bb_obs_node.weight.grad.abs().max().item(), 0.0)
+
+    def test_unified_manifest_and_omni_checkpoint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            rel_root = Path(tmp) / "ROUSEATLAS_V45"
+            s01_dir = rel_root / "s01_task1_task2"
+            af_dir = rel_root / "task3_alphaflex"
+            at_dir = rel_root / "task3_atlas_replicate_roles"
+            demo(s01_dir, task=1)
+            demo(af_dir, task=3)
+            demo(at_dir, task=3)
+            # Namespace homology groups per sub-source while preserving splits, then copy manifests.
+            for prefix, sub, mname in (
+                ("s01", s01_dir, "manifest_all.csv"),
+                ("af", af_dir, "manifest_all.csv"),
+                ("at", at_dir, "manifest_k1.csv"),
+            ):
+                rows = list(csv.DictReader((sub / "manifest.csv").open()))
+                for r in rows:
+                    r["group"] = f"{prefix}_{r['group']}"
+                for dst in (sub / "manifest.csv", sub / mname):
+                    with dst.open("w", newline="") as f:
+                        w = csv.DictWriter(f, fieldnames=["path", "group", "split"])
+                        w.writeheader()
+                        w.writerows(rows)
+
+            subprocess.run(
+                [sys.executable, "-m", "rouseatlas.expand", "unified", "--release-root", str(rel_root)],
+                check=True,
+            )
+            uni_csv = rel_root / "manifest_unified.csv"
+            self.assertTrue(uni_csv.exists())
+            uni_rows = list(csv.DictReader(uni_csv.open()))
+            self.assertEqual(len(uni_rows), 12)
+
+            out_run = Path(tmp) / "omni_run"
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "rouseatlas.cli",
+                    "train",
+                    "--manifest",
+                    str(uni_csv),
+                    "--omni",
+                    "--backbone-stage0",
+                    "--out",
+                    str(out_run),
+                    "--steps",
+                    "2",
+                    "--grad-accum",
+                    "2",
+                    "--workers",
+                    "0",
+                    "--valid-every",
+                    "1",
+                    "--slots",
+                    "2",
+                    "--width",
+                    "16",
+                    "--device",
+                    "cpu",
+                ],
+                check=True,
+            )
+            # Evaluate the single Omni checkpoint on Task 1 (S01), Task 2 (S01 inverse), and Task 3 (ATLAS 4-atom)!
+            for eval_task, eval_manifest in (
+                ("1", s01_dir / "manifest.csv"),
+                ("2", s01_dir / "manifest.csv"),
+                ("3", at_dir / "manifest.csv"),
+            ):
+                proc = subprocess.run(
+                    [
+                        sys.executable,
+                        "-m",
+                        "rouseatlas.cli",
+                        "eval",
+                        "--manifest",
+                        str(eval_manifest),
+                        "--checkpoint",
+                        str(out_run / "model.pt"),
+                        "--task",
+                        eval_task,
+                        "--slots",
+                        "2",
+                        "--nfe",
+                        "3",
+                        "--device",
+                        "cpu",
+                    ],
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
+                row = json.loads(proc.stdout.strip().splitlines()[0])
+                self.assertEqual(row["task"], int(eval_task))
+                if eval_task != "1":
+                    self.assertIn("seq_nll", row)
+                if eval_task == "3":
+                    self.assertIn("peptide_bond_mae", row)

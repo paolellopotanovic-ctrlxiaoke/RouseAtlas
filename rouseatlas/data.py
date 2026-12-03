@@ -81,16 +81,16 @@ def load(path, device, task=1):
         or s["seq_known_mask"].dtype != torch.bool
     ):
         raise ValueError("Invalid region or sequence mask tensor")
-    if task == 1 and not s["seq_known_mask"].all():
-        raise ValueError("Forward engine accepts fully specified unpadded chains")
-    if task == 3:
+    if task == 1:
+        s["seq_known_mask"] = torch.ones_like(s["seq_known_mask"], dtype=torch.bool)
+    elif task == 3:
         if not (s["region_id"] > 0).any() or not (s["region_id"] == 0).any():
             raise ValueError("Task 3 requires both folded domain and target IDR residues")
         if not s["seq_known_mask"][s["region_id"] > 0].all():
             raise ValueError("Task 3 folded context domains must have known sequences")
         if s["seq_known_mask"].all():
             s["seq_known_mask"] = s["region_id"] > 0
-    elif task == 2 and s["seq_known_mask"].all():
+    elif task in (0, 2) and s["seq_known_mask"].all():
         s["seq_known_mask"] = s["region_id"] > 0
     ca = s["ca"].float()
     frames = len(ca)

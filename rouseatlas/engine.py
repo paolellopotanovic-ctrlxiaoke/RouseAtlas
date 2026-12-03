@@ -166,16 +166,39 @@ def targets(s, ids):
     return mean, variance / (1 - lam).clamp_min(1e-7), bool(1 - lam > 1e-6)
 
 
-def loss(model, s, kobs, slots, seed, context_mode="free", backbone_stage0=False):
+def loss(
+    model,
+    s,
+    kobs,
+    slots,
+    seed,
+    context_mode="free",
+    backbone_stage0=False,
+    omni=False,
+):
     rng = torch.Generator().manual_seed(seed)
-    input_known, eval_unk, dom, eff_kobs = resolve_context(s, context_mode, kobs)
+    eff_ctx = context_mode
+    if omni:
+        has_dom = (s["region_id"] > 0).any()
+        eff_ctx = (
+            ("domain_surface" if "dom_surf_feat" in s else "domain_ca")
+            if has_dom
+            else "free"
+        )
+    input_known, eval_unk, dom, eff_kobs = resolve_context(s, eff_ctx, kobs)
+    if omni and float(torch.rand((), generator=rng).item()) < 0.5:
+        # 50% forward known-sequence view (Task 1), 50% inverse/domain unknown-IDR view (Task 2/3).
+        input_known = torch.ones_like(s["seq_known_mask"], dtype=torch.bool)
+        eval_unk = torch.zeros_like(s["seq_known_mask"], dtype=torch.bool)
     req_kobs = (
         0
         if (model.cfg.level == "none" or eff_kobs == 0)
         else (1 if model.cfg.level == "repeat64" else eff_kobs)
     )
+    if omni:
+        req_kobs = min(req_kobs, int((s["role"] == 0).sum().item()))
     ids, selected, held = draw(s, req_kobs, slots, rng)
-    restrict_idr = context_mode != "free" or ("template" in s)
+    restrict_idr = eff_ctx != "free" or ("template" in s)
     obs = observe(s, ids, "none" if eff_kobs == 0 else model.cfg.level, restrict_idr)
     bb_obs = observe_bb(s, ids, model.cfg.backbone, restrict_idr)
     seq_state, seq_loss_mask, omega_pat = sample_seq_state(
