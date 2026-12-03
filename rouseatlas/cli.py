@@ -406,6 +406,7 @@ def main():
                 stamp = {
                     "cell_id": state["cell"]["id"],
                     "task": task,
+                    "length": int(len(s["seq_target"])),
                     "split_hash": eff_split_hash,
                     "lt30_only": bool(args.lt30_only),
                     "seed": args.seed,

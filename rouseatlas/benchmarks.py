@@ -279,6 +279,7 @@ def summarize_records(records, seed=2026):
     """Macro-average numeric metrics across homology groups with 2,000x group bootstrap."""
     ignore = {
         "task",
+        "length",
         "seed",
         "train_tokens",
         "slots",
@@ -290,13 +291,28 @@ def summarize_records(records, seed=2026):
         "lt30_only",
     }
     by_metric_group = defaultdict(lambda: defaultdict(list))
+    by_band_metric_group = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
     for r in records:
         grp = r.get("group", r.get("file", "g"))
+        length = r.get("length")
+        band = None
+        if isinstance(length, int) and length > 0:
+            band = (
+                "L_short_<50"
+                if length < 50
+                else (
+                    "L_med_50_99"
+                    if length < 100
+                    else ("L_long_100_249" if length < 250 else "L_ultra_250p")
+                )
+            )
         for k, v in r.items():
             if k in ignore or isinstance(v, bool) or not isinstance(v, (int, float)):
                 continue
             if math.isfinite(float(v)):
                 by_metric_group[k][grp].append(float(v))
+                if band is not None:
+                    by_band_metric_group[k][band][grp].append(float(v))
     rng = np.random.default_rng(seed)
     summary = {"samples": len(records), "groups": len({r.get("group", i) for i, r in enumerate(records)}), "metrics": {}}
     for metric, grp_map in sorted(by_metric_group.items()):
@@ -305,12 +321,20 @@ def summarize_records(records, seed=2026):
         if len(vals) > 1:
             draws = vals[rng.integers(len(vals), size=(2000, len(vals)))].mean(axis=1)
             ci = np.quantile(draws, [0.025, 0.975]).tolist()
-        summary["metrics"][metric] = {
+        band_means = {
+            b: float(fmean(fmean(vs) for vs in gmap.values()))
+            for b, gmap in sorted(by_band_metric_group[metric].items())
+        }
+        entry = {
             "groups": len(vals),
             "group_macro_mean": float(vals.mean()),
             "group_median": float(np.median(vals)),
             "bootstrap_ci95": ci,
         }
+        if band_means:
+            entry["by_length_band"] = band_means
+            entry["length_band_equal_mean"] = float(fmean(band_means.values()))
+        summary["metrics"][metric] = entry
     return summary
 
 
@@ -391,6 +415,7 @@ def cmd_polymer(args):
             "group": row["group"],
             "cell_id": f"baseline_{args.method}",
             "task": args.task,
+            "length": int(len(s["seq_target"])),
             "split_hash": split_hash,
             "lt30_only": bool(args.lt30_only),
             "seed": args.seed,
@@ -461,6 +486,7 @@ def cmd_external_ensemble(args):
                 "group": row["group"],
                 "cell_id": args.method_name,
                 "task": args.task,
+                "length": int(n),
                 "split_hash": split_hash,
                 "lt30_only": bool(args.lt30_only),
                 "seed": args.seed,
