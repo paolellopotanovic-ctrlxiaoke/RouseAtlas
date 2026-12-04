@@ -1,0 +1,263 @@
+{
+  "upstream_commit": "14b263ec4f386fcf711186824477122cf7e03891",
+  "files": 360,
+  "bundle_npz": 157025,
+  "archive_bytes": 37278657068,
+  "manifests": 17,
+  "sampled_loader": [
+    {
+      "section": "s01_task1_task2",
+      "split": "train",
+      "topology": "free_idr",
+      "tasks": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "section": "s01_task1_task2",
+      "split": "valid",
+      "topology": "free_idr",
+      "tasks": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "section": "s01_task1_task2",
+      "split": "test",
+      "topology": "free_idr",
+      "tasks": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "section": "task3_alphaflex",
+      "split": "train",
+      "topology": "single_domain_tail",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "task3_alphaflex",
+      "split": "valid",
+      "topology": "single_domain_tail",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "task3_alphaflex",
+      "split": "valid",
+      "topology": "two_domain_linker",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "task3_alphaflex",
+      "split": "train",
+      "topology": "two_domain_linker",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "task3_alphaflex",
+      "split": "test",
+      "topology": "single_domain_tail",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "task3_alphaflex",
+      "split": "test",
+      "topology": "two_domain_linker",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "allatom_bioemu_s08",
+      "split": "test",
+      "topology": "single_domain_tail",
+      "tasks": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "section": "allatom_bioemu_s08",
+      "split": "train",
+      "topology": "native_folded",
+      "tasks": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "section": "allatom_bioemu_s08",
+      "split": "train",
+      "topology": "single_domain_tail",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "allatom_bioemu_s08",
+      "split": "valid",
+      "topology": "native_folded",
+      "tasks": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "section": "allatom_bioemu_s08",
+      "split": "valid",
+      "topology": "single_domain_tail",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "allatom_bioemu_s08",
+      "split": "test",
+      "topology": "native_folded",
+      "tasks": [
+        0,
+        1,
+        2
+      ]
+    },
+    {
+      "section": "task3_atlas_replicate_roles",
+      "split": "train",
+      "topology": "two_domain_linker",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "task3_atlas_replicate_roles",
+      "split": "test",
+      "topology": "two_domain_linker",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "task3_atlas_replicate_roles",
+      "split": "valid",
+      "topology": "single_domain_tail",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "task3_atlas_replicate_roles",
+      "split": "valid",
+      "topology": "two_domain_linker",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "task3_atlas_replicate_roles",
+      "split": "train",
+      "topology": "single_domain_tail",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "section": "task3_atlas_replicate_roles",
+      "split": "test",
+      "topology": "single_domain_tail",
+      "tasks": [
+        0,
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "probes": {
+    "albatross": 47002,
+    "disprot_pu": 3302
+  },
+  "four_dimensional_assignment_records": 101109,
+  "cross_active_40pct_edges": 0,
+  "pinned_replicates": 100,
+  "frequency": {
+    "exact_probability_mass": {
+      "cg": 0.5,
+      "domain": 0.29999999999999993,
+      "allatom": 0.2
+    },
+    "draws": 30000,
+    "draw_counts": {
+      "domain": 8975,
+      "cg": 15063,
+      "allatom": 5962
+    },
+    "empirical_share": {
+      "cg": 0.5021,
+      "domain": 0.2991666666666667,
+      "allatom": 0.19873333333333335
+    }
+  },
+  "dry_run": {
+    "requested_count": 3,
+    "controlled_count": 180
+  },
+  "training_started": false
+}

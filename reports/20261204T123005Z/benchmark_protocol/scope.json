@@ -1,0 +1,33 @@
+{
+  "status": "targets_frozen_scores_incomplete",
+  "manifest_hashes": {
+    "s01_task1_task2/manifest_40pct.csv": "94fe0a07e5684e9e21501024a9712b1fa44a66358f2578566f8d360527d43184",
+    "task3_alphaflex/manifest_40pct_static.csv": "a1639db7e4169ee9d03f3eca54a9603dd7f3c230646c34a3ad1721705b96b4ef",
+    "manifest_tier1_allatom.csv": "3ea8cfcd31d2ae8274d17df51cf11fb2a62d35e0c040350e062505341c965bf5"
+  },
+  "counts": {
+    "task1_lt40": 4204,
+    "task1_lt30": 2522,
+    "task2_lt40": 4204,
+    "task2_lt30": 2522,
+    "task3_alphaflex_lt40": 778,
+    "task3_alphaflex_lt30": 155,
+    "tier1_allatom_lt40": 1833,
+    "tier1_allatom_lt30": 1135
+  },
+  "tier1_actual_task": 1,
+  "tier1_reason": "NPZ contains region_id=0 only; task3 would reject it",
+  "wetlab_scope": "independent reserved holdout; lt30-to-current-train not supplied",
+  "starling_max_supported_length": 380,
+  "oracle_target_selection": "frozen in oracle_targets.json: 16 deterministic length/family representatives, shared across inverse methods",
+  "required_models": [
+    "STARLING",
+    "IDPFold2",
+    "ProteinMPNN",
+    "ESM-IF1"
+  ],
+  "optional_models": [
+    "BioEmu"
+  ],
+  "ablation_cells": 45
+}

@@ -17,7 +17,9 @@ from .engine import loss
 
 
 class ChainStream(Dataset):
-    def __init__(self, rows, count, seed, task=1):
+    def __init__(self, rows, count, seed, task=1, start_index=0, window_size=0, window_overlap=128):
+        self.window_size, self.window_overlap = window_size, window_overlap
+        self.start_index = start_index
         self.rows, self.count, self.seed, self.task = rows, count, seed, task
         has_explicit = any(isinstance(r.get("sample_weight"), float) for r in rows)
         if has_explicit:
@@ -43,14 +45,18 @@ class ChainStream(Dataset):
         return self.count
 
     def __getitem__(self, index):
-        seed = self.seed + index * 1009
+        seed = self.seed + (index + self.start_index) * 1009
         rng = random.Random(seed)
         if self.cum_weights is None:
             row = rng.choice(self.rows)
         else:
             pick = bisect.bisect_left(self.cum_weights, rng.random())
             row = self.rows[min(pick, len(self.rows) - 1)]
-        return row["group"], seed, load(row["path"], "cpu", task=self.task)
+        sample = load(row["path"], "cpu", task=self.task)
+        if self.window_size:
+            from .windows import training_window
+            sample = training_window(sample, self.window_size, self.window_overlap, seed, self.task)
+        return row["group"], seed, sample
 
 
 def lr_multiplier(step, total, warmup):
@@ -112,17 +118,50 @@ def fit(model, train_rows, valid_rows, args, config, save):
     backbone_stage0 = getattr(args, "backbone_stage0", False)
     omni = getattr(args, "omni", False)
     plm_cache = getattr(args, "plm_cache", None)
+    window_size = getattr(args, "train_window", 0)
+    window_overlap = getattr(args, "window_overlap", 128)
+    if window_size:
+        from .windows import window_starts
+        window_starts(window_size + 1, window_size, window_overlap)
+        if plm_cache is not None:
+            raise ValueError("Training windows require window-specific PLM views; full-chain cache is incompatible")
     if not valid_rows and not fixed_steps:
         raise ValueError("A validation split is required for checkpoint selection")
     task = 0 if omni else config["cell"]["task"]
     context_mode = config["cell"]["context"]
     local_accum = max(1, math.ceil(args.grad_accum / world_size))
     optim = torch.optim.AdamW(model.parameters(), lr=args.lr)
+    resume_path = Path(args.out) / "latest.pt"
+    resumed = None
+    start_step = 0
+    if getattr(args, "resume", False):
+        if not resume_path.is_file():
+            raise FileNotFoundError(f"No optimizer checkpoint to resume: {resume_path}")
+        resumed = torch.load(resume_path, map_location=args.device, weights_only=True)
+        old = resumed["metadata"]
+        for key in ("config", "cell", "seed", "steps", "slots", "world_size", "lr"):
+            if old[key] != config[key]:
+                raise ValueError(f"Resume configuration changed: {key}")
+        if old["split_hash"] != hashlib.sha256(Path(args.manifest).read_bytes()).hexdigest():
+            raise ValueError("Resume manifest changed")
+        if old["grad_accum"] != local_accum * world_size:
+            raise ValueError("Resume accumulation changed")
+        if old["plm_cache"] != (None if plm_cache is None else str(plm_cache)):
+            raise ValueError("Resume PLM cache changed")
+        if (old.get("train_window", 0), old.get("window_overlap", 128)) != (window_size, window_overlap):
+            raise ValueError("Resume training windows changed")
+        model.load_state_dict(resumed["model"])
+        optim.load_state_dict(resumed["optimizer"])
+        config.update(old)
+        start_step = old["completed_steps"]
     stream = ChainStream(
         train_rows,
-        args.steps * local_accum,
+        (args.steps - start_step) * local_accum,
         args.seed + rank * 100003,
         task=task,
+        start_index=start_step * local_accum,
+        window_size=window_size,
+        window_overlap=window_overlap,
     )
     loader = iter(
         DataLoader(
@@ -136,6 +175,9 @@ def fit(model, train_rows, valid_rows, args, config, save):
     out = Path(args.out)
     config.update(
         architecture_version=2,
+        train_window=window_size,
+        window_overlap=window_overlap,
+        window_scope="local_training_only" if window_size else "full_chain",
         grad_accum=local_accum * world_size,
         workers=args.workers,
         warmup_steps=min(args.warmup_steps, args.steps),
@@ -152,7 +194,15 @@ def fit(model, train_rows, valid_rows, args, config, save):
     best = float("inf")
     stale = tokens = 0
     schedule = hashlib.sha256()
-    for step in range(1, args.steps + 1):
+    schedule_events = []
+    if resumed is not None:
+        best, stale = resumed["best"], resumed["stale"]
+        tokens = config["train_tokens"]
+        schedule_events = resumed["rank_schedules"][rank]
+        for event in schedule_events:
+            schedule.update(event.encode())
+    previous_elapsed = 0.0 if resumed is None else resumed["elapsed_s"]
+    for step in range(start_step + 1, args.steps + 1):
         optim.zero_grad(set_to_none=True)
         lr = args.lr * lr_multiplier(step, args.steps, config["warmup_steps"])
         for group in optim.param_groups:
@@ -163,11 +213,11 @@ def fit(model, train_rows, valid_rows, args, config, save):
             group, seed, s = next(loader)
             torch.manual_seed(seed)
             step_tokens += s["seq_target"].numel() * args.slots
-            schedule.update(
-                json.dumps(
-                    [group, seed, s["frame_id"].tolist(), s["role"].tolist()]
-                ).encode()
-            )
+            event = json.dumps([group, seed, s["frame_id"].tolist(), s["role"].tolist()])
+            if "window_start" in s:
+                event = json.dumps([event, int(s["window_start"]), int(s["window_parent_length"])])
+            schedule_events.append(event)
+            schedule.update(event.encode())
             sample = {k: v.to(args.device, non_blocking=True) for k, v in s.items()}
             obj = loss(
                 model,
@@ -209,7 +259,7 @@ def fit(model, train_rows, valid_rows, args, config, save):
             "lr": lr,
             "loss": running,
             "gradient_norm": norm.item(),
-            "elapsed_s": time.monotonic() - start,
+            "elapsed_s": previous_elapsed + time.monotonic() - start,
         }
         config.update(
             completed_steps=step,
@@ -250,10 +300,22 @@ def fit(model, train_rows, valid_rows, args, config, save):
                 stop_now = bool(stop_flag[0])
         else:
             stop_now = stale >= args.patience
+        if step % args.valid_every == 0 or step == args.steps or stop_now:
+            rank_schedules = [None] * world_size
+            if is_dist:
+                dist.all_gather_object(rank_schedules, schedule_events)
+            else:
+                rank_schedules[0] = schedule_events
+            if rank == 0:
+                save(dict(model=model.state_dict(), optimizer=optim.state_dict(),
+                          metadata=config, best=best, stale=stale,
+                          elapsed_s=metrics["elapsed_s"], rank_schedules=rank_schedules),
+                     out / "latest.pt")
         if rank == 0:
             with (out / "train.jsonl").open("a") as stream_out:
                 print(json.dumps(metrics), file=stream_out)
         if stop_now:
             break
     if rank == 0:
+        config["training_complete"] = True
         (out / "run.json").write_text(json.dumps(config, indent=2))

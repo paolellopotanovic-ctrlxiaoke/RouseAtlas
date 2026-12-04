@@ -127,6 +127,7 @@ class HuggingFacePLM:
         self.model.eval().requires_grad_(False)
         self.mask_token = self.tokenizer.mask_token or "<mask>"
         self.dim = int(self.model.config.hidden_size)
+        self.model_name = model_name
 
     @torch.no_grad()
     def encode(self, masked_strings):
@@ -196,11 +197,23 @@ def extract_manifest_embeddings(
         encoder = hf.encode
 
     written = 0
+    print(json.dumps({"event": "cache_jobs", "unique_views": len(jobs), "pending": len(pending)}), flush=True)
     for start in range(0, len(pending), batch_size):
         chunk = pending[start : start + batch_size]
         keys = [k for k, _ in chunk]
         strs = [s for _, s in chunk]
-        embs = encoder(strs)
+        def encode_adaptive(strings):
+            try:
+                return encoder(strings)
+            except torch.cuda.OutOfMemoryError:
+                if len(strings) == 1:
+                    raise
+                import gc
+                gc.collect()
+                torch.cuda.empty_cache()
+                middle = len(strings) // 2
+                return encode_adaptive(strings[:middle]) + encode_adaptive(strings[middle:])
+        embs = encode_adaptive(strs)
         for k, emb in zip(keys, embs):
             dst = cache_entry_path(cache_dir, k)
             dst.parent.mkdir(parents=True, exist_ok=True)
@@ -208,6 +221,8 @@ def extract_manifest_embeddings(
             np.save(tmp, emb)
             tmp.replace(dst)
             written += 1
+        if start % (batch_size * 100) == 0:
+            print(json.dumps({"event": "cache_progress", "written": written, "pending": len(pending)}), flush=True)
 
     meta = {
         "model": model_name,

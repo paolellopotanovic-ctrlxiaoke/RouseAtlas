@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "updated": 1796348563.4680243,
+  "file": "results/phase1/IDPFold2/task1/predictions/s01_1cb26c255852ebe1cf03d977_d0.npz",
+  "sha256": "485b128a1776733e37b1b03e0b733160cb7bbe462256abaad5f8d0a2f962d8f8",
+  "shape": [
+    8,
+    1458,
+    3
+  ],
+  "sequence_matches_frozen_target": true,
+  "all_finite": true,
+  "dt": 0.005,
+  "pair_row_chunk_size": 64,
+  "official_config": "external/IDPFold2/src/configs/inference.yaml",
+  "elapsed_s": 743.730172758922,
+  "physical_gpu": 0
+}

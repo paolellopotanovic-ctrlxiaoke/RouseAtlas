@@ -1,0 +1,19 @@
+{
+  "status": "verified",
+  "verified_unix": 1796375428.703553,
+  "reference_csv_rows": 20,
+  "sealed_reference": {
+    "source": "data/ROUSEATLAS_V45/replicates_100/replicate_noise_baseline.json",
+    "sha256": "d979ae181f30ba94c064fad9b16b0bab41a5681d02c33085b8036affacd10f7c",
+    "proteins": 100,
+    "frames_per_trajectory": 990
+  },
+  "tests": 8,
+  "monitor_pid": 1280083,
+  "unchanged_gpu_workers": [
+    1184929,
+    1184930
+  ],
+  "first_mid_production": "results/idpfold2_first_mid_production_verified.json",
+  "full_stage1_complete": false
+}

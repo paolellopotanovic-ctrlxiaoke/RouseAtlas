@@ -1,0 +1,532 @@
+test_atlas_40pct_guard_s08_kmax_and_lt30_eval (test_benchmarks_and_plm.BenchmarksAndPLMTests) ... ok
+test_external_benchmarks_suite (test_benchmarks_and_plm.BenchmarksAndPLMTests) ... {"event": "cache_jobs", "unique_views": 4, "pending": 4}
+{"event": "cache_progress", "written": 4, "pending": 4}
+{
+  "baseline": "composition_prior",
+  "samples": 1,
+  "groups": 1,
+  "metrics": {
+    "block_distance_covariance_r": {
+      "groups": 1,
+      "group_macro_mean": 0.6074161529541016,
+      "group_median": 0.6074161529541016,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.6074161529541016
+      },
+      "length_band_equal_mean": 0.6074161529541016
+    },
+    "bond_violation_rate": {
+      "groups": 1,
+      "group_macro_mean": 0.0,
+      "group_median": 0.0,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.0
+      },
+      "length_band_equal_mean": 0.0
+    },
+    "macro_mean_distance_mae": {
+      "groups": 1,
+      "group_macro_mean": 2.0759079456329346,
+      "group_median": 2.0759079456329346,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 2.0759079456329346
+      },
+      "length_band_equal_mean": 2.0759079456329346
+    },
+    "macro_variance_mae": {
+      "groups": 1,
+      "group_macro_mean": 12.781647682189941,
+      "group_median": 12.781647682189941,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 12.781647682189941
+      },
+      "length_band_equal_mean": 12.781647682189941
+    },
+    "nonbonded_ca_clash_rate": {
+      "groups": 1,
+      "group_macro_mean": 0.08576998114585876,
+      "group_median": 0.08576998114585876,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.08576998114585876
+      },
+      "length_band_equal_mean": 0.08576998114585876
+    },
+    "ree_w1": {
+      "groups": 1,
+      "group_macro_mean": 4.6370991468429565,
+      "group_median": 4.6370991468429565,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 4.6370991468429565
+      },
+      "length_band_equal_mean": 4.6370991468429565
+    },
+    "rg_w1": {
+      "groups": 1,
+      "group_macro_mean": 1.65634286403656,
+      "group_median": 1.65634286403656,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 1.65634286403656
+      },
+      "length_band_equal_mean": 1.65634286403656
+    },
+    "sampled_mean_distance_mae": {
+      "groups": 1,
+      "group_macro_mean": 2.0759079456329346,
+      "group_median": 2.0759079456329346,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 2.0759079456329346
+      },
+      "length_band_equal_mean": 2.0759079456329346
+    },
+    "scd_mae": {
+      "groups": 1,
+      "group_macro_mean": 0.4777572453022003,
+      "group_median": 0.4777572453022003,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.4777572453022003
+      },
+      "length_band_equal_mean": 0.4777572453022003
+    },
+    "seq_brier": {
+      "groups": 1,
+      "group_macro_mean": 0.9749813079833984,
+      "group_median": 0.9749813079833984,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.9749813079833984
+      },
+      "length_band_equal_mean": 0.9749813079833984
+    },
+    "seq_nll": {
+      "groups": 1,
+      "group_macro_mean": 3.2782275676727295,
+      "group_median": 3.2782275676727295,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 3.2782275676727295
+      },
+      "length_band_equal_mean": 3.2782275676727295
+    },
+    "seq_recovery": {
+      "groups": 1,
+      "group_macro_mean": 0.0476190485060215,
+      "group_median": 0.0476190485060215,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.0476190485060215
+      },
+      "length_band_equal_mean": 0.0476190485060215
+    },
+    "shd_mae": {
+      "groups": 1,
+      "group_macro_mean": 0.4098954200744629,
+      "group_median": 0.4098954200744629,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.4098954200744629
+      },
+      "length_band_equal_mean": 0.4098954200744629
+    }
+  }
+}
+{
+  "simulator": "flory_saw",
+  "samples": 1,
+  "groups": 1,
+  "metrics": {
+    "oracle_mean_distance_mae": {
+      "groups": 1,
+      "group_macro_mean": 2.9354283809661865,
+      "group_median": 2.9354283809661865,
+      "bootstrap_ci95": null
+    },
+    "oracle_ree_w1": {
+      "groups": 1,
+      "group_macro_mean": 9.505332191785175,
+      "group_median": 9.505332191785175,
+      "bootstrap_ci95": null
+    },
+    "oracle_rg_w1": {
+      "groups": 1,
+      "group_macro_mean": 2.27354629834493,
+      "group_median": 2.27354629834493,
+      "bootstrap_ci95": null
+    },
+    "scd_mae": {
+      "groups": 1,
+      "group_macro_mean": 0.4777572453022003,
+      "group_median": 0.4777572453022003,
+      "bootstrap_ci95": null
+    },
+    "shd_mae": {
+      "groups": 1,
+      "group_macro_mean": 0.4098954200744629,
+      "group_median": 0.4098954200744629,
+      "bootstrap_ci95": null
+    }
+  }
+}
+{
+  "method": "IDPFold2_mock",
+  "samples": 1,
+  "groups": 1,
+  "metrics": {
+    "backbone_hbond_mae": {
+      "groups": 1,
+      "group_macro_mean": 0.07690966129302979,
+      "group_median": 0.07690966129302979,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.07690966129302979
+      },
+      "length_band_equal_mean": 0.07690966129302979
+    },
+    "block_distance_covariance_r": {
+      "groups": 1,
+      "group_macro_mean": 0.773075520992279,
+      "group_median": 0.773075520992279,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.773075520992279
+      },
+      "length_band_equal_mean": 0.773075520992279
+    },
+    "bond_violation_rate": {
+      "groups": 1,
+      "group_macro_mean": 0.0,
+      "group_median": 0.0,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.0
+      },
+      "length_band_equal_mean": 0.0
+    },
+    "macro_mean_distance_mae": {
+      "groups": 1,
+      "group_macro_mean": 1.8993592262268066,
+      "group_median": 1.8993592262268066,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 1.8993592262268066
+      },
+      "length_band_equal_mean": 1.8993592262268066
+    },
+    "macro_variance_mae": {
+      "groups": 1,
+      "group_macro_mean": 10.883458137512207,
+      "group_median": 10.883458137512207,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 10.883458137512207
+      },
+      "length_band_equal_mean": 10.883458137512207
+    },
+    "nonbonded_ca_clash_rate": {
+      "groups": 1,
+      "group_macro_mean": 0.08771929889917374,
+      "group_median": 0.08771929889917374,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.08771929889917374
+      },
+      "length_band_equal_mean": 0.08771929889917374
+    },
+    "peptide_bond_mae": {
+      "groups": 1,
+      "group_macro_mean": 2.8070714473724365,
+      "group_median": 2.8070714473724365,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 2.8070714473724365
+      },
+      "length_band_equal_mean": 2.8070714473724365
+    },
+    "ree_w1": {
+      "groups": 1,
+      "group_macro_mean": 5.380341649055481,
+      "group_median": 5.380341649055481,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 5.380341649055481
+      },
+      "length_band_equal_mean": 5.380341649055481
+    },
+    "rg_w1": {
+      "groups": 1,
+      "group_macro_mean": 1.4860248565673828,
+      "group_median": 1.4860248565673828,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 1.4860248565673828
+      },
+      "length_band_equal_mean": 1.4860248565673828
+    },
+    "sampled_mean_distance_mae": {
+      "groups": 1,
+      "group_macro_mean": 1.8993592262268066,
+      "group_median": 1.8993592262268066,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 1.8993592262268066
+      },
+      "length_band_equal_mean": 1.8993592262268066
+    },
+    "torsion_order_mae": {
+      "groups": 1,
+      "group_macro_mean": 0.3308608829975128,
+      "group_median": 0.3308608829975128,
+      "bootstrap_ci95": null,
+      "by_length_band": {
+        "L_short_<50": 0.3308608829975128
+      },
+      "length_band_equal_mean": 0.3308608829975128
+    }
+  }
+}
+{
+  "evaluated_proteins": 1,
+  "by_length": {
+    "all": {
+      "proteins": 1,
+      "metrics": {
+        "rg_w1_A": {
+          "mean": 6.747245788574219e-05,
+          "median": 6.747245788574219e-05,
+          "replicate_floor_mean": 0.25,
+          "ratio_to_floor": 0.00026988983154296875
+        },
+        "ree_w1_A": {
+          "mean": 0.00040721893310546875,
+          "median": 0.00040721893310546875,
+          "replicate_floor_mean": null,
+          "ratio_to_floor": null
+        },
+        "distance_mean_mae_A": {
+          "mean": 0.000186733333976008,
+          "median": 0.000186733333976008,
+          "replicate_floor_mean": null,
+          "ratio_to_floor": null
+        },
+        "distance_variance_mae_A2": {
+          "mean": 0.001292811124585569,
+          "median": 0.001292811124585569,
+          "replicate_floor_mean": null,
+          "ratio_to_floor": null
+        }
+      }
+    },
+    "24-39": {
+      "proteins": 1,
+      "metrics": {
+        "rg_w1_A": {
+          "mean": 6.747245788574219e-05,
+          "median": 6.747245788574219e-05,
+          "replicate_floor_mean": null,
+          "ratio_to_floor": null
+        },
+        "ree_w1_A": {
+          "mean": 0.00040721893310546875,
+          "median": 0.00040721893310546875,
+          "replicate_floor_mean": null,
+          "ratio_to_floor": null
+        },
+        "distance_mean_mae_A": {
+          "mean": 0.000186733333976008,
+          "median": 0.000186733333976008,
+          "replicate_floor_mean": null,
+          "ratio_to_floor": null
+        },
+        "distance_variance_mae_A2": {
+          "mean": 0.001292811124585569,
+          "median": 0.001292811124585569,
+          "replicate_floor_mean": null,
+          "ratio_to_floor": null
+        }
+      }
+    }
+  }
+}
+{
+  "ped_summary": {
+    "ca": {
+      "unmodified": {
+        "rg_w1": {
+          "proteins": 1,
+          "protein_macro_mean": 6.747245788574219e-05,
+          "protein_means": {
+            "Sic1": 6.747245788574219e-05
+          }
+        },
+        "ree_w1": {
+          "proteins": 1,
+          "protein_macro_mean": 0.00040721893310546875,
+          "protein_means": {
+            "Sic1": 0.00040721893310546875
+          }
+        },
+        "sampled_mean_distance_mae": {
+          "proteins": 1,
+          "protein_macro_mean": 0.00018201101920567453,
+          "protein_means": {
+            "Sic1": 0.00018201101920567453
+          }
+        },
+        "nonbonded_ca_clash_rate": {
+          "proteins": 1,
+          "protein_macro_mean": 0.08771929889917374,
+          "protein_means": {
+            "Sic1": 0.08771929889917374
+          }
+        }
+      }
+    },
+    "bb_ncaco": {
+      "unmodified": {
+        "torsion_order_mae": {
+          "proteins": 1,
+          "protein_macro_mean": 2.8294467213640928e-08,
+          "protein_means": {
+            "Sic1": 2.8294467213640928e-08
+          }
+        },
+        "backbone_hbond_mae": {
+          "proteins": 1,
+          "protein_macro_mean": 2.720053293714386e-09,
+          "protein_means": {
+            "Sic1": 2.720053293714386e-09
+          }
+        },
+        "peptide_bond_mae": {
+          "proteins": 1,
+          "protein_macro_mean": 2.8070714473724365,
+          "protein_means": {
+            "Sic1": 2.8070714473724365
+          }
+        }
+      }
+    }
+  },
+  "saxs_summary": {
+    "all_eligible_xray": {
+      "curves": 1,
+      "median_reduced_chi2": 7.846676325391441e-05,
+      "mean_reduced_chi2": 7.846676325391441e-05
+    },
+    "pure_IDR": {
+      "curves": 1,
+      "median_reduced_chi2": 7.846676325391441e-05,
+      "mean_reduced_chi2": 7.846676325391441e-05
+    }
+  }
+}
+{
+  "mae_per_target": [
+    0.8606127500534058,
+    3.6570475101470947
+  ],
+  "family_metrics_per_target": [
+    {
+      "groups": 1,
+      "macro_mae": 0.8606127500534058,
+      "bootstrap_ci95": null
+    },
+    {
+      "groups": 1,
+      "macro_mae": 3.6570475101470947,
+      "bootstrap_ci95": null
+    }
+  ],
+  "best_epoch": 3,
+  "validation_loss": 6.932002544403076,
+  "observation_frames": 0,
+  "seed": 2026,
+  "initialization_protocol": "seeded_cpu_linear_v1",
+  "baseline": "biophysics",
+  "lt30_only": false
+}
+{
+  "mae_per_target": [
+    0.6641230583190918,
+    3.3209800720214844
+  ],
+  "family_metrics_per_target": [
+    {
+      "groups": 1,
+      "macro_mae": 0.6641230583190918,
+      "bootstrap_ci95": null
+    },
+    {
+      "groups": 1,
+      "macro_mae": 3.3209800720214844,
+      "bootstrap_ci95": null
+    }
+  ],
+  "best_epoch": 3,
+  "validation_loss": 5.3890204429626465,
+  "observation_frames": 0,
+  "seed": 2026,
+  "initialization_protocol": "seeded_cpu_linear_v1",
+  "baseline": "plm",
+  "lt30_only": false
+}
+ok
+test_leak_free_plm_zero_init_adapter_and_cli (test_benchmarks_and_plm.BenchmarksAndPLMTests) ... {"event": "cache_jobs", "unique_views": 8, "pending": 8}
+{"event": "cache_progress", "written": 8, "pending": 8}
+ok
+test_dct_and_precision (test_contract.Geometry) ... ok
+test_domain_isolation (test_contract.Geometry) ... ok
+test_group_integrity (test_contract.Geometry) ... ok
+test_posterior (test_contract.Geometry) ... ok
+test_protocol (test_contract.Geometry) ... ok
+test_split_mass_and_mask (test_contract.Geometry) ... ok
+test_recomputation_preserves_loss_and_every_parameter_gradient (test_fullchain_memory.FullChainMemory) ... ok
+test_strict_length_thresholds (test_fullchain_memory.FullChainMemory) ... ok
+test_chunking_keeps_masked_full_sequence_and_state_dict (test_idpfold2_memory.IDPFold2MemoryTests) ... ok
+test_claim_released_after_worker_crash (test_idpfold2_queue.SharedQueueTests) ... ok
+test_two_workers_publish_each_seed_once (test_idpfold2_queue.SharedQueueTests) ... ok
+test_matrix_instantiation_and_cli_sweep_pipeline (test_inverse_and_domain.InverseAndDomainSuite) ... ok
+test_strict_causal_ar_no_future_or_self_leakage (test_inverse_and_domain.InverseAndDomainSuite) ... ok
+test_task2_modes_topologies_and_polymer_descriptors (test_inverse_and_domain.InverseAndDomainSuite) ... ok
+test_task3_all_contexts_and_four_atom_backbone (test_inverse_and_domain.InverseAndDomainSuite) ... ok
+test_unified_manifest_and_omni_checkpoint (test_inverse_and_domain.InverseAndDomainSuite) ... {"manifest": "/inspire/ssd/project/sais-lifescience/public/wendiproject/idr/RouseAtlas/tmp/tmpjuvpbra0/ROUSEATLAS_V45/manifest_unified.csv", "total_samples": 12, "unique_groups": 12, "by_split": {"train": 6, "valid": 3, "test": 3}, "train_sampling_share_by_modality": {"allatom": 0.2, "cg": 0.5, "domain": 0.3}, "included_sources": ["s01_task1_task2/manifest_all.csv", "task3_alphaflex/manifest_all.csv", "task3_atlas_replicate_roles/manifest_k1.csv"]}
+ok
+test_v45_stage0_backbone_saxs_and_longchain_roster (test_inverse_and_domain.InverseAndDomainSuite) ... ok
+test_zero_waste_40pct_partition_and_frequency_balancing (test_inverse_and_domain.InverseAndDomainSuite) ... ok
+test_cpu_bf16 (test_revision.PosteriorUpgrade) ... ok
+test_domain_entry_and_rigidity (test_revision.PosteriorUpgrade) ... ok
+test_endpoints_and_bounded_gate (test_revision.PosteriorUpgrade) ... ok
+test_geometry_metrics (test_revision.PosteriorUpgrade) ... ok
+test_h20_bf16 (test_revision.PosteriorUpgrade) ... skipped 'requires CUDA BF16'
+test_nonlocal_pair_and_physics (test_revision.PosteriorUpgrade) ... ok
+test_pu_ties_and_schedule (test_revision.PosteriorUpgrade) ... ok
+test_real_sequence_only_probe (test_revision.PosteriorUpgrade) ... ok
+test_unbounded_displacement_and_af_calvados_surface (test_revision.PosteriorUpgrade) ... ok
+test_exact_descriptors_across_block_boundaries (test_stage1_repairs.Stage1RepairTests) ... ok
+test_frozen_oracle_view_does_not_collapse_duplicate_record_ids (test_stage1_repairs.Stage1RepairTests) ... ok
+test_gpu_policy_survives_native_library_ascii_locale (test_stage1_repairs.Stage1RepairTests) ... ok
+test_long_chain_periodic_initialization_has_no_overlaps (test_stage1_repairs.Stage1RepairTests) ... ok
+test_oracle_identity_uses_frozen_design (test_stage1_repairs.Stage1RepairTests) ... ok
+test_probe_seed_independent_of_global_rng (test_stage1_repairs.Stage1RepairTests) ... ok
+test_replicate_scores_require_sealed_reference_and_finite_ratios (test_stage1_repairs.Stage1RepairTests) ... ok
+test_seven_observations_preserve_heldout_roles (test_stage1_repairs.Stage1RepairTests) ... ok
+test_axes_and_roles_remain_aligned (test_windows.TrainingWindows) ... ok
+test_domain_views_keep_independent_reference_and_distances (test_windows.TrainingWindows) ... ok
+test_short_chains_stay_unchanged (test_windows.TrainingWindows) ... ok
+test_tail_and_overlap_cover_every_residue (test_windows.TrainingWindows) ... ok
+test_budget_audit (test_workflow.Workflow) ... ok
+test_frozen_probes (test_workflow.Workflow) ... ok
+test_retrospective (test_workflow.Workflow) ... ok
+
+----------------------------------------------------------------------
+Ran 45 tests in 63.834s
+
+OK (skipped=1)

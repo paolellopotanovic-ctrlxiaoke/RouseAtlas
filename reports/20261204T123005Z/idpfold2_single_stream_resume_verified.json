@@ -1,0 +1,31 @@
+{
+  "status": "verified",
+  "length": 458,
+  "seed": 3273,
+  "slots": 8,
+  "microbatch": 1,
+  "original_vs_streamed_max_abs_A": 0.0,
+  "resumed_offsets": [
+    0,
+    3,
+    7
+  ],
+  "cached_offsets": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7
+  ],
+  "saved_parts_unchanged": {
+    "validation.frames_0.npy": "ce56eb64543375e1a247285a632eff59bcff1fe4b77fc0665aa7bfd543f28898",
+    "validation.frames_3.npy": "a0459b49672e5bfe3e22860fb49bec3d2a8ffaf59d47e0d364ffdf2be203c11a",
+    "validation.frames_7.npy": "1c2bed3ecb340cf0e5a38d8a85c14255cf8c5c4ec868ee44418707fa34e65bef"
+  },
+  "elapsed_s": 67.86392980068922,
+  "implementation_sha256": "2467429e4e536fbc606f23e27785d2d7ccce1773b59a221759ccef2de1aa8300",
+  "verified_unix": 1796373793.6438959
+}

@@ -1,0 +1,33 @@
+{
+  "status": "verified",
+  "length": 64,
+  "seed": 2989,
+  "slots": 32,
+  "microbatch": 4,
+  "dtype": "float32",
+  "dt": 0.005,
+  "resumed_offsets": [
+    0,
+    12
+  ],
+  "cached_offsets": [
+    0,
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    28
+  ],
+  "original_vs_streamed_max_abs_A": 0.0,
+  "original_first8_vs_saved_max_abs_A": 0.0,
+  "saved_parts_unchanged": {
+    "validation.frames_0.npy": "fa2c9378f783d836cafbf07dfc68dee03c03e2872a173668304c794904d6c2b6",
+    "validation.frames_12.npy": "027234ec7dc185157796cd82011cc6734acebb3736e96bfb75bbf220b046dad4"
+  },
+  "baseline_s": 51.11634270939976,
+  "resumed_streamed_s": 31.081082829274237,
+  "implementation_sha256": "2467429e4e536fbc606f23e27785d2d7ccce1773b59a221759ccef2de1aa8300",
+  "verified_unix": 1796373721.1468015
+}

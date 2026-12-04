@@ -138,7 +138,7 @@ def train(args):
         model.load_state_dict(compat, strict=False)
     out = Path(args.out)
     if rank == 0:
-        out.mkdir(parents=True, exist_ok=False)
+        out.mkdir(parents=True, exist_ok=getattr(args, "resume", False))
     if world_size > 1:
         dist.barrier()
     config = {
@@ -210,6 +210,8 @@ def main():
     tr.add_argument("--surface-dim", type=int, default=0)
     tr.add_argument("--grad-accum", type=int, default=16)
     tr.add_argument("--workers", type=int, default=2)
+    tr.add_argument("--train-window", type=int, default=0, help="Opt-in local training window; 0 keeps full chain")
+    tr.add_argument("--window-overlap", type=int, default=128)
     tr.add_argument("--warmup-steps", type=int, default=10)
     tr.add_argument("--valid-every", type=int, default=50)
     tr.add_argument("--patience", type=int, default=5)
@@ -219,6 +221,7 @@ def main():
     tr.add_argument("--backbone-stage0", action="store_true")
     tr.add_argument("--omni", action="store_true")
     tr.add_argument("--init-checkpoint", type=Path)
+    tr.add_argument("--resume", action="store_true", help="Restore latest optimizer checkpoint in --out")
     tr.add_argument("--plm-cache", type=Path)
     tr.add_argument("--plm-dim", type=int, default=0)
     tr.add_argument("--suite", choices=("controlled", "full"), default="controlled")
@@ -267,6 +270,8 @@ def main():
         value = getattr(args, field, None)
         if value is not None and value < 1:
             p.error(f"{field} must be positive")
+    if args.cmd == "train" and (args.train_window < 0 or args.window_overlap < 0):
+        p.error("train-window and window-overlap must be nonnegative")
     if args.cmd == "train" and (args.workers < 0 or args.warmup_steps < 0):
         p.error("workers and warmup steps must be nonnegative")
     if args.cmd == "matrix":

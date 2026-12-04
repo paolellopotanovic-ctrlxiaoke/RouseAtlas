@@ -1,0 +1,7 @@
+{
+  "stage": 0,
+  "status": "complete",
+  "upstream_commit": "ba1185f11a3ee17a82d0cf8cc1f2957f6a269532",
+  "data_report": "results/00_data_verify_current.json",
+  "cache_audit": "results/00_plm_cache_audit.json"
+}

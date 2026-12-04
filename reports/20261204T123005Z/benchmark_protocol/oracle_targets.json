@@ -1,0 +1,178 @@
+[
+  {
+    "task": 2,
+    "manifest": "s01_task1_task2/manifest_40pct.csv",
+    "record_id": "rec_80ab644a8e15fce47038c9eb",
+    "group": "fam_72a9a24958be3d8b",
+    "file": "rec_80ab644a8e15fce47038c9eb_d0.npz",
+    "length": 46,
+    "lt30": true,
+    "seed": 3232,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 2,
+    "manifest": "s01_task1_task2/manifest_40pct.csv",
+    "record_id": "rec_da15ba032c4043f7df622d14",
+    "group": "fam_3eeae9f789da2f4f",
+    "file": "rec_da15ba032c4043f7df622d14_d0.npz",
+    "length": 34,
+    "lt30": true,
+    "seed": 2782,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 2,
+    "manifest": "s01_task1_task2/manifest_40pct.csv",
+    "record_id": "rec_4ce64258fe9171420614a22e",
+    "group": "fam_f5c7e709fcde5938",
+    "file": "rec_4ce64258fe9171420614a22e_d0.npz",
+    "length": 57,
+    "lt30": true,
+    "seed": 6122,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 2,
+    "manifest": "s01_task1_task2/manifest_40pct.csv",
+    "record_id": "rec_ba8a9812561ecf0224772a00",
+    "group": "fam_01136b437315e846",
+    "file": "rec_ba8a9812561ecf0224772a00_d0.npz",
+    "length": 65,
+    "lt30": true,
+    "seed": 2048,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 2,
+    "manifest": "s01_task1_task2/manifest_40pct.csv",
+    "record_id": "rec_4d2998a233360a0bfca43e3b",
+    "group": "fam_7931539aeb03ec73",
+    "file": "rec_4d2998a233360a0bfca43e3b_d0.npz",
+    "length": 110,
+    "lt30": true,
+    "seed": 3342,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 2,
+    "manifest": "s01_task1_task2/manifest_40pct.csv",
+    "record_id": "rec_d751e10d5b09afe471f803a3",
+    "group": "fam_15acdf217c907566",
+    "file": "rec_d751e10d5b09afe471f803a3_d0.npz",
+    "length": 109,
+    "lt30": true,
+    "seed": 2334,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 2,
+    "manifest": "s01_task1_task2/manifest_40pct.csv",
+    "record_id": "s01_2a5a6aa2d62d5a23656dbf5f",
+    "group": "fam_46fe7ecaa4a22c5d",
+    "file": "s01_2a5a6aa2d62d5a23656dbf5f_d0.npz",
+    "length": 1028,
+    "lt30": true,
+    "seed": 2878,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 2,
+    "manifest": "s01_task1_task2/manifest_40pct.csv",
+    "record_id": "rec_c3fcd7d4541ac4ee4cc86a55",
+    "group": "fam_b3c6b2d8ec21066f",
+    "file": "rec_c3fcd7d4541ac4ee4cc86a55_d0.npz",
+    "length": 302,
+    "lt30": true,
+    "seed": 5278,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 3,
+    "manifest": "task3_alphaflex/manifest_40pct_static.csv",
+    "record_id": "alpha_905e2c8dba84542e54d4f0cd",
+    "group": "fam_959cbc0f24f4f0b8",
+    "file": "bf137cb91b56f0ca2db7b0a8b6b56ceec7b0a5c863a38d235cc1c58cb6b388f8_1_20.npz",
+    "length": 20,
+    "lt30": true,
+    "seed": 2184,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 3,
+    "manifest": "task3_alphaflex/manifest_40pct_static.csv",
+    "record_id": "alpha_bf258c6fb56aa9da764223f8",
+    "group": "fam_bc342f086f32f430",
+    "file": "094dd510fa2b0a90c0bd68bf8e2ca364f273ab15d120e17ae99c4eca29878ea5_144_163.npz",
+    "length": 20,
+    "lt30": true,
+    "seed": 2699,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 3,
+    "manifest": "task3_alphaflex/manifest_40pct_static.csv",
+    "record_id": "alpha_471cd2207c5b59132ab7d4fe",
+    "group": "fam_e6d2c7bd2ee064c3",
+    "file": "dd6a1fd4c87a12954dc9317fc5193fa02b385b33a526b4ea7dd09cf803598176_1_75.npz",
+    "length": 75,
+    "lt30": true,
+    "seed": 2749,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 3,
+    "manifest": "task3_alphaflex/manifest_40pct_static.csv",
+    "record_id": "alpha_38b60c3361212e9f7df9320b",
+    "group": "fam_e709eff1ab24fc18",
+    "file": "f485bd7941d9634caad0364440beea3df8c880531e25aba813f64c5cef87fbca_1_51.npz",
+    "length": 51,
+    "lt30": true,
+    "seed": 2750,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 3,
+    "manifest": "task3_alphaflex/manifest_40pct_static.csv",
+    "record_id": "alpha_60adefcb8d0b85b338424cf3",
+    "group": "fam_3c6dd1caa51fdc1e",
+    "file": "7891ca16c8423fa32db7b99552b78d3492e419fec853ca14fc6e9804a2f41afa_1_219.npz",
+    "length": 219,
+    "lt30": true,
+    "seed": 2076,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 3,
+    "manifest": "task3_alphaflex/manifest_40pct_static.csv",
+    "record_id": "alpha_7cb8d15a8c438e765038f5a5",
+    "group": "fam_61026b17e5ef59dc",
+    "file": "f54becdfd3a9ec279ea9694f70d249ce39d0ecb61bd2c4fea2dce33371b9a9f6_100_289.npz",
+    "length": 190,
+    "lt30": true,
+    "seed": 2106,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 3,
+    "manifest": "task3_alphaflex/manifest_40pct_static.csv",
+    "record_id": "alpha_cea27bc58eda95bd21c00fe7",
+    "group": "fam_6e86ff984529325b",
+    "file": "308e8ec40760f21f2a7abb23b4374b4a17d130ca423a08e8f23fc3458f5b9444_1_381.npz",
+    "length": 381,
+    "lt30": true,
+    "seed": 2114,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  },
+  {
+    "task": 3,
+    "manifest": "task3_alphaflex/manifest_40pct_static.csv",
+    "record_id": "alpha_b8081d9d665972ec1e1fd3cc",
+    "group": "fam_afc354cb0cdad577",
+    "file": "25027713c75cdcb79c7466f7888adb41d7b2cdc1c0ceecd2c1de93dbc79b7a62_90_495.npz",
+    "length": 406,
+    "lt30": true,
+    "seed": 2685,
+    "observation_protocol": "draw kobs=8, first observation; no role1/2 geometry supplied to inverse models"
+  }
+]

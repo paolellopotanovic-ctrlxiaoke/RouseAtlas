@@ -1,0 +1,39 @@
+{
+  "status": "profiled_not_applied",
+  "dtype": "float32",
+  "dt": 0.005,
+  "microbatch": 1,
+  "slots": 8,
+  "physical_gpu": 1,
+  "targets": [
+    {
+      "file": "rec_bd7822296305551998289ad5_d1.npz",
+      "length": 458,
+      "seed": 3273,
+      "sequential_s": 104.77837928198278,
+      "sequential_peak_GiB": 4.445319652557373,
+      "concurrent_s": 89.82618339639157,
+      "concurrent_peak_GiB": 7.669194221496582,
+      "baseline_vs_saved_max_abs_A": 0.0,
+      "concurrent_vs_baseline_max_abs_A": 0.0,
+      "original_sha256": "3c3fd13f3534807188e005951393da3e8c9288cd37d9bbcedf6d6fc4e0263a46",
+      "concurrent_sha256": "3c3fd13f3534807188e005951393da3e8c9288cd37d9bbcedf6d6fc4e0263a46",
+      "speedup": 1.1664569874867003
+    },
+    {
+      "file": "rec_e385c2b89a3effed247c4ce0_d0.npz",
+      "length": 612,
+      "seed": 2400,
+      "sequential_s": 144.66237072926015,
+      "sequential_peak_GiB": 6.978823661804199,
+      "concurrent_s": 131.2788500310853,
+      "concurrent_peak_GiB": 12.735440254211426,
+      "baseline_vs_saved_max_abs_A": 0.0,
+      "concurrent_vs_baseline_max_abs_A": 0.0,
+      "original_sha256": "383f186c87ee2963610f27a4cdd58343d1c1bc376ae061ad450c8cc717864bf1",
+      "concurrent_sha256": "383f186c87ee2963610f27a4cdd58343d1c1bc376ae061ad450c8cc717864bf1",
+      "speedup": 1.1019472725043353
+    }
+  ],
+  "updated_unix": 1796373506.7489364
+}

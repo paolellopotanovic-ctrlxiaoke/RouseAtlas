@@ -40,6 +40,27 @@ from .observations import features
 from .probes import fit_linear_probe
 from .saxs import debye, fit_curve
 
+
+def baseline_polymer_descriptors(probabilities, props, block_size=256):
+    """Exact full-sequence descriptors with bounded pair memory for CPU baselines."""
+    charge, stickiness, _ = (probabilities.float() @ props.float()).unbind(-1)
+    n = len(charge)
+    if n < 2:
+        return charge.new_zeros(2)
+    # Accumulate in float64 to avoid length-dependent roundoff from blocking.
+    total = torch.zeros(2, dtype=torch.float64, device=charge.device)
+    columns = torch.arange(n, device=charge.device)
+    for start in range(0, n, block_size):
+        stop = min(n, start + block_size)
+        rows = torch.arange(start, stop, device=charge.device)
+        sep = columns[None, :] - rows[:, None]
+        mask = sep > 0
+        distance = sep.clamp_min(1).float()
+        scd = charge[start:stop, None] * charge[None, :] * distance.sqrt()
+        shd = (stickiness[start:stop, None] + stickiness[None, :]) / distance
+        total = total + torch.stack((scd[mask].double().sum(), shd[mask].double().sum()))
+    return (total / n).float()
+
 AA_INDEX = {aa: i for i, aa in enumerate(ALPHABET)}
 ATOM_ORDER = {"N": 0, "CA": 1, "C": 2, "O": 3}
 
@@ -289,6 +310,8 @@ def summarize_records(records, seed=2026):
         "rare_pairs",
         "unknown_residues",
         "lt30_only",
+        "requested_kobs",
+        "actual_kobs",
     }
     by_metric_group = defaultdict(lambda: defaultdict(list))
     by_band_metric_group = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
@@ -375,7 +398,7 @@ def cmd_polymer(args):
         s = load(row["path"], "cpu", task=args.task)
         rng = torch.Generator().manual_seed(args.seed + i)
         avail = int((s["role"] == 0).sum().item())
-        req_kobs = min(args.kobs, avail) if bool(s.get("variable_kobs", False)) else args.kobs
+        req_kobs = min(args.kobs, avail)
         ids, _, held = draw(s, req_kobs, args.slots, rng)
         eval_unk = ~s["seq_known_mask"]
         seq_metrics = {}
@@ -421,6 +444,8 @@ def cmd_polymer(args):
             "seed": args.seed,
             "train_tokens": 0,
             "slots": args.slots,
+            "requested_kobs": args.kobs,
+            "actual_kobs": req_kobs,
             "parameter_count": 1,
             "nfe": 1,
             "frame_manifest_hash": hashlib.sha256(
@@ -734,6 +759,7 @@ def _sample_blind_from_sequence(model, seq_str, slots, nfe, seed, device, plm_ca
 
 def cmd_wetlab(args):
     wet_dir = Path(args.release_root).resolve() / "wetlab_priority"
+    missing_predictions = []
     model = None
     eff_plm_cache = args.plm_cache
     if args.checkpoint is not None:
@@ -774,7 +800,13 @@ def cmd_wetlab(args):
             )
         else:
             key_row = {"path": row["path"], "record_id": row["ensemble_id"].replace("::", "_")}
-            ca_np, bb_np = load_external_prediction(args.pred_dir, key_row, expected_len=len(seq_str))
+            try:
+                ca_np, bb_np = load_external_prediction(args.pred_dir, key_row, expected_len=len(seq_str))
+            except FileNotFoundError:
+                if not getattr(args, "allow_partial", False):
+                    raise
+                missing_predictions.append({"kind": "PED", "id": row["ensemble_id"], "length": len(seq_str)})
+                continue
             shift = ca_np.mean(1, keepdims=True)
             pred_ca = torch.as_tensor(ca_np - shift, dtype=torch.float32)
             pred_bb = (
@@ -868,9 +900,15 @@ def cmd_wetlab(args):
                 )
                 ca_arr = pred_ca.numpy()
             else:
-                ca_arr, _ = load_external_prediction(
-                    args.pred_dir, {"path": row["curve"], "record_id": acc}, expected_len=len(seq_str)
-                )
+                try:
+                    ca_arr, _ = load_external_prediction(
+                        args.pred_dir, {"path": row["curve"], "record_id": acc}, expected_len=len(seq_str)
+                    )
+                except FileNotFoundError:
+                    if not getattr(args, "allow_partial", False):
+                        raise
+                    missing_predictions.append({"kind": "SAXS", "id": acc, "length": len(seq_str)})
+                    continue
             pred_curve = debye(ca_arr, q)
             fit_res = fit_curve(pred_curve, intensity, sigma, background=True)
             cls_name = row.get("structural_domain_class", "unresolved")
@@ -883,7 +921,8 @@ def cmd_wetlab(args):
                 "mean_reduced_chi2": float(fmean(vals)),
             }
 
-    out_payload = {"ped_summary": ped_summary, "ped_ensembles": ped_scores, "saxs_summary": saxs_summary}
+    out_payload = {"ped_summary": ped_summary, "ped_ensembles": ped_scores, "saxs_summary": saxs_summary,
+                   "missing_predictions": missing_predictions, "partial": bool(missing_predictions)}
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(out_payload, indent=2) + "\n")
@@ -908,7 +947,7 @@ def cmd_probe_baseline(args):
         if args.baseline == "biophysics":
             onehot = F.one_hot(seq, 20).float()
             res_phys = onehot @ props
-            scd, shd = polymer_descriptors(onehot, props)
+            scd, shd = baseline_polymer_descriptors(onehot, props)
             q = res_phys[:, 0]
             fcr = q.abs().mean()
             ncpr = q.mean()
@@ -1019,6 +1058,7 @@ def main():
     wet.add_argument("--slots", type=int, default=32)
     wet.add_argument("--nfe", type=int, default=32)
     wet.add_argument("--max-saxs", type=int)
+    wet.add_argument("--allow-partial", action="store_true", help="Explicitly report missing predictions and score available holdouts")
     wet.add_argument("--seed", type=int, default=2026)
     wet.add_argument(
         "--device", default="cuda" if torch.cuda.is_available() else "cpu"

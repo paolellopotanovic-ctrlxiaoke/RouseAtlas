@@ -1,0 +1,166 @@
+{
+  "stage": 1,
+  "status": "running",
+  "updated": "2026-12-04T12:29:41.624684+00:00",
+  "model_training_allowed": false,
+  "work_gpus": [
+    0,
+    1
+  ],
+  "placeholder_only_gpus": [],
+  "worker_gpus": {
+    "stage1_idpfold2_gpu.py": 0,
+    "stage1_starling_gpu.py": 0,
+    "stage1_oracle_gpu.py": 0,
+    "stage1_starling_holdouts.py": 0,
+    "stage1_idpfold2_helper_gpu.py": 1
+  },
+  "cpu_done": 40,
+  "cpu_total": 40,
+  "external_ensembles": [
+    {
+      "method": "STARLING",
+      "view": "task1",
+      "predicted": 4016,
+      "target": 4016,
+      "total_targets": 4204,
+      "scores_both_scopes": true
+    },
+    {
+      "method": "STARLING",
+      "view": "task3_alphaflex",
+      "predicted": 609,
+      "target": 609,
+      "total_targets": 778,
+      "scores_both_scopes": true
+    },
+    {
+      "method": "STARLING",
+      "view": "tier1_allatom",
+      "predicted": 1833,
+      "target": 1833,
+      "total_targets": 1833,
+      "scores_both_scopes": true
+    },
+    {
+      "method": "IDPFold2",
+      "view": "task1",
+      "predicted": 1883,
+      "target": 4204,
+      "total_targets": 4204,
+      "scores_both_scopes": false
+    },
+    {
+      "method": "IDPFold2",
+      "view": "task3_alphaflex",
+      "predicted": 0,
+      "target": 778,
+      "total_targets": 778,
+      "scores_both_scopes": false
+    },
+    {
+      "method": "IDPFold2",
+      "view": "tier1_allatom",
+      "predicted": 1155,
+      "target": 1833,
+      "total_targets": 1833,
+      "scores_both_scopes": false
+    }
+  ],
+  "oracle_complete": 48,
+  "oracle_target": 48,
+  "oracle_frames_in_progress": [],
+  "wetlab_scored": {
+    "STARLING": true,
+    "IDPFold2": false
+  },
+  "oracle_failures_pending_rerun": [],
+  "wetlab_coverage": {
+    "STARLING": {
+      "PED": 8,
+      "SAXS": 64,
+      "missing": [
+        {
+          "kind": "SAXS",
+          "id": "SASDAB4",
+          "length": 413
+        },
+        {
+          "kind": "SAXS",
+          "id": "SASDBZ9",
+          "length": 439
+        },
+        {
+          "kind": "SAXS",
+          "id": "SASDCK6",
+          "length": 446
+        },
+        {
+          "kind": "SAXS",
+          "id": "SASDD32",
+          "length": 430
+        },
+        {
+          "kind": "SAXS",
+          "id": "SASDED9",
+          "length": 407
+        },
+        {
+          "kind": "SAXS",
+          "id": "SASDEX6",
+          "length": 476
+        },
+        {
+          "kind": "SAXS",
+          "id": "SASDEY9",
+          "length": 403
+        },
+        {
+          "kind": "SAXS",
+          "id": "SASDPL2",
+          "length": 483
+        },
+        {
+          "kind": "SAXS",
+          "id": "SASDQP4",
+          "length": 496
+        },
+        {
+          "kind": "SAXS",
+          "id": "SASDS75",
+          "length": 457
+        },
+        {
+          "kind": "SAXS",
+          "id": "SASDU78",
+          "length": 388
+        }
+      ]
+    }
+  },
+  "completion_audit": {
+    "complete": false,
+    "errors": [
+      "Full identity audit awaits remaining mandatory results"
+    ]
+  },
+  "replicate_floor_scored": {
+    "STARLING": true,
+    "IDPFold2": false
+  },
+  "sealed_noise_reference": {
+    "source": "data/ROUSEATLAS_V45/replicates_100/replicate_noise_baseline.json",
+    "sha256": "d979ae181f30ba94c064fad9b16b0bab41a5681d02c33085b8036affacd10f7c",
+    "proteins": 100,
+    "frames_per_trajectory": 990
+  },
+  "optional_bioemu": "not run; optional and isolated compatible runtime pending",
+  "idpfold2_helper": {
+    "eligible": true,
+    "primary_queue_locking": true,
+    "physical_gpu": 1,
+    "worker_pids": [
+      1375148
+    ]
+  }
+}

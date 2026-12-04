@@ -1,0 +1,553 @@
+{
+  "status": "verified_all_48_exact_frozen_views_and_both_scope_scores",
+  "verified_unix": 1796372556.0913174,
+  "target_view_protocol": "frozen_filename_v1",
+  "complete_trajectories": 48,
+  "score_files": 12,
+  "preserved_esm1028_frames_verified": 186,
+  "trajectories": [
+    {
+      "method": "composition_prior",
+      "task": 2,
+      "file": "rec_80ab644a8e15fce47038c9eb_d0.npz",
+      "length": 46,
+      "seed": 3232,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.518216133117676,
+      "sha256": "e32f79a9581a3b8db22ddde45d1d5df61ac0124ce8f666e4d7b1bf671321f1e6"
+    },
+    {
+      "method": "composition_prior",
+      "task": 2,
+      "file": "rec_da15ba032c4043f7df622d14_d0.npz",
+      "length": 34,
+      "seed": 2782,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.520633220672607,
+      "sha256": "7e0a80f739147ebb893fb8a76387449a69f4ac3120f413a51d848b92388c79ae"
+    },
+    {
+      "method": "composition_prior",
+      "task": 2,
+      "file": "rec_4ce64258fe9171420614a22e_d0.npz",
+      "length": 57,
+      "seed": 6122,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.597671985626221,
+      "sha256": "18eee027fa1eccad5a4ee68c546e2b53022c0561a5a8dfb52069671a4bfd48e0"
+    },
+    {
+      "method": "composition_prior",
+      "task": 2,
+      "file": "rec_ba8a9812561ecf0224772a00_d0.npz",
+      "length": 65,
+      "seed": 2048,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.605870246887207,
+      "sha256": "7db6056fdd7031ce1f1da3082803a12648da32ef842a077bd5a2466dee31e179"
+    },
+    {
+      "method": "composition_prior",
+      "task": 2,
+      "file": "rec_4d2998a233360a0bfca43e3b_d0.npz",
+      "length": 110,
+      "seed": 3342,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.647006511688232,
+      "sha256": "c07bc646c3d442a9f2e21074efcee718dd3c5a50b368896a119569b9193ab2d2"
+    },
+    {
+      "method": "composition_prior",
+      "task": 2,
+      "file": "rec_d751e10d5b09afe471f803a3_d0.npz",
+      "length": 109,
+      "seed": 2334,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.490060806274414,
+      "sha256": "d78784e1296b20de99bdf2000cdfb51ea771af0ccaec878e622b431ad31b30aa"
+    },
+    {
+      "method": "composition_prior",
+      "task": 2,
+      "file": "s01_2a5a6aa2d62d5a23656dbf5f_d0.npz",
+      "length": 1028,
+      "seed": 2878,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.622570037841797,
+      "sha256": "c3870ae6919811a72466b6c40f7e6104330372b15a12bce30eacfe972843a132"
+    },
+    {
+      "method": "composition_prior",
+      "task": 2,
+      "file": "rec_c3fcd7d4541ac4ee4cc86a55_d0.npz",
+      "length": 302,
+      "seed": 5278,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.603291034698486,
+      "sha256": "58d5469ca091797c50bac2a1b8c943c763bb7435ff34bcd5defe464f9d27d84f"
+    },
+    {
+      "method": "composition_prior",
+      "task": 3,
+      "file": "bf137cb91b56f0ca2db7b0a8b6b56ceec7b0a5c863a38d235cc1c58cb6b388f8_1_20.npz",
+      "length": 44,
+      "seed": 2184,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.537050724029541,
+      "sha256": "7d36e6a4d68516cd69aca15c83760da81bae2002b05dc0dc1d13ceb7fd6d2fcb"
+    },
+    {
+      "method": "composition_prior",
+      "task": 3,
+      "file": "094dd510fa2b0a90c0bd68bf8e2ca364f273ab15d120e17ae99c4eca29878ea5_144_163.npz",
+      "length": 163,
+      "seed": 2699,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.625521659851074,
+      "sha256": "7234040e0b2b7cecd179155f0ca226ddf024ecbf0dc9834949c6ce84b6205ad1"
+    },
+    {
+      "method": "composition_prior",
+      "task": 3,
+      "file": "dd6a1fd4c87a12954dc9317fc5193fa02b385b33a526b4ea7dd09cf803598176_1_75.npz",
+      "length": 447,
+      "seed": 2749,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.589677810668945,
+      "sha256": "19b41cfed3bb022ab221eabcf6bb9ba254d03f4d0308cf98e1af45581410dd9d"
+    },
+    {
+      "method": "composition_prior",
+      "task": 3,
+      "file": "f485bd7941d9634caad0364440beea3df8c880531e25aba813f64c5cef87fbca_1_51.npz",
+      "length": 57,
+      "seed": 2750,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.502823352813721,
+      "sha256": "3e30a870facf57a5ac7f0975db9ccf26e5ebe87c1a2d308673e9abbc5177a810"
+    },
+    {
+      "method": "composition_prior",
+      "task": 3,
+      "file": "7891ca16c8423fa32db7b99552b78d3492e419fec853ca14fc6e9804a2f41afa_1_219.npz",
+      "length": 638,
+      "seed": 2076,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.704854965209961,
+      "sha256": "26265da321054cc44c564b003377f094e45b42e1116e86e70577648ba67c6253"
+    },
+    {
+      "method": "composition_prior",
+      "task": 3,
+      "file": "f54becdfd3a9ec279ea9694f70d249ce39d0ecb61bd2c4fea2dce33371b9a9f6_100_289.npz",
+      "length": 224,
+      "seed": 2106,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.586402416229248,
+      "sha256": "3325470966e5b1aed77519d5feb850d1ea5a1d3f3c1b900a0b590deb8aa27b16"
+    },
+    {
+      "method": "composition_prior",
+      "task": 3,
+      "file": "308e8ec40760f21f2a7abb23b4374b4a17d130ca423a08e8f23fc3458f5b9444_1_381.npz",
+      "length": 632,
+      "seed": 2114,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.60503625869751,
+      "sha256": "3c77a006695fdcee75ab37e08ae3746605678fa8117336190904af74ade8d996"
+    },
+    {
+      "method": "composition_prior",
+      "task": 3,
+      "file": "25027713c75cdcb79c7466f7888adb41d7b2cdc1c0ceecd2c1de93dbc79b7a62_90_495.npz",
+      "length": 495,
+      "seed": 2685,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.603682994842529,
+      "sha256": "26347442b207c6a76dc6bdc68f4901cae4a8ec15c64bcde5c7f3486af583ee87"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 2,
+      "file": "rec_80ab644a8e15fce47038c9eb_d0.npz",
+      "length": 46,
+      "seed": 3232,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.56171989440918,
+      "sha256": "49cb1ac8c2502aabb5bdce921cc9a758bbbf61f2193db358b7ea819a00957434"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 2,
+      "file": "rec_da15ba032c4043f7df622d14_d0.npz",
+      "length": 34,
+      "seed": 2782,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.4142255783081055,
+      "sha256": "54286504b93012c83beec0808152e3e8feecca969e1f5a11aaae983013dba2fe"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 2,
+      "file": "rec_4ce64258fe9171420614a22e_d0.npz",
+      "length": 57,
+      "seed": 6122,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.631873607635498,
+      "sha256": "21a093b8dbfe44b47ec3ac62b7ddfde844631f29c32799e3da1b89d60f554285"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 2,
+      "file": "rec_ba8a9812561ecf0224772a00_d0.npz",
+      "length": 65,
+      "seed": 2048,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.552594184875488,
+      "sha256": "8108030849a36f6cc889897f762d3ac5d7966207e11d0a2d2989478b4e3948df"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 2,
+      "file": "rec_4d2998a233360a0bfca43e3b_d0.npz",
+      "length": 110,
+      "seed": 3342,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.603152275085449,
+      "sha256": "c5899f8cb96040f1103e53c3f8e2ecbd961930571e49226c0bf0b2c2d1af2d70"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 2,
+      "file": "rec_d751e10d5b09afe471f803a3_d0.npz",
+      "length": 109,
+      "seed": 2334,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.592409610748291,
+      "sha256": "79cd062de2b0c723fdeb02a5235634d7d6be65a4df226fd854903ef86751353a"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 2,
+      "file": "s01_2a5a6aa2d62d5a23656dbf5f_d0.npz",
+      "length": 1028,
+      "seed": 2878,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.714913845062256,
+      "sha256": "57cae8723f5443b59889bc1a8e7c7348638c2a262803bfc723b6e1fca0aa99db"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 2,
+      "file": "rec_c3fcd7d4541ac4ee4cc86a55_d0.npz",
+      "length": 302,
+      "seed": 5278,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.58777379989624,
+      "sha256": "b167259101f08dbc44ccdd28b1026cd00899ce8957b0a6e6f251ded2087f989b"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 3,
+      "file": "bf137cb91b56f0ca2db7b0a8b6b56ceec7b0a5c863a38d235cc1c58cb6b388f8_1_20.npz",
+      "length": 44,
+      "seed": 2184,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.6347503662109375,
+      "sha256": "fafb5e3ab76cb0a71211ba04ceadd90851577c963ccf2079dc3c459e6620eeb6"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 3,
+      "file": "094dd510fa2b0a90c0bd68bf8e2ca364f273ab15d120e17ae99c4eca29878ea5_144_163.npz",
+      "length": 163,
+      "seed": 2699,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.572708606719971,
+      "sha256": "12129179efd2c8c1c6d5a9d09dbe006bfe62c44c4fc3b5e1a726dfbfef1e6a88"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 3,
+      "file": "dd6a1fd4c87a12954dc9317fc5193fa02b385b33a526b4ea7dd09cf803598176_1_75.npz",
+      "length": 447,
+      "seed": 2749,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.572920322418213,
+      "sha256": "6ff662f4e503abf75c0116882f2e53e41fb4ed2eda144a705d2f76fbf42258ab"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 3,
+      "file": "f485bd7941d9634caad0364440beea3df8c880531e25aba813f64c5cef87fbca_1_51.npz",
+      "length": 57,
+      "seed": 2750,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.61697244644165,
+      "sha256": "12e5152bcc6beecff97479cd6160cada09885807e72de74ad361dca4c27c2e9a"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 3,
+      "file": "7891ca16c8423fa32db7b99552b78d3492e419fec853ca14fc6e9804a2f41afa_1_219.npz",
+      "length": 638,
+      "seed": 2076,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.592984676361084,
+      "sha256": "1ae1f6d81a905a91fa57cd8b6ac452beab50fc614e8fcca4e3a96fea94736f9a"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 3,
+      "file": "f54becdfd3a9ec279ea9694f70d249ce39d0ecb61bd2c4fea2dce33371b9a9f6_100_289.npz",
+      "length": 224,
+      "seed": 2106,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.630815505981445,
+      "sha256": "82cd0e29691c1c4af6d200b871fd4e675b07bb9c1842d66985ed8d3c7c1587e2"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 3,
+      "file": "308e8ec40760f21f2a7abb23b4374b4a17d130ca423a08e8f23fc3458f5b9444_1_381.npz",
+      "length": 632,
+      "seed": 2114,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.620779037475586,
+      "sha256": "fb3534b9e98186c9cd40e62a265ec0c69cd4a975cd2260839ce2ce6edae796de"
+    },
+    {
+      "method": "CA-ProteinMPNN",
+      "task": 3,
+      "file": "25027713c75cdcb79c7466f7888adb41d7b2cdc1c0ceecd2c1de93dbc79b7a62_90_495.npz",
+      "length": 495,
+      "seed": 2685,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.6013641357421875,
+      "sha256": "6b873cdc822d2c1db6349679d6af364977f70fc059c153aedd688a000f79bd00"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 2,
+      "file": "rec_80ab644a8e15fce47038c9eb_d0.npz",
+      "length": 46,
+      "seed": 3232,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.495295524597168,
+      "sha256": "8f851cbc747f9f20fc66fee99e97f4e7080a44aa9c264c4e193ccc5ae20d9036"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 2,
+      "file": "rec_da15ba032c4043f7df622d14_d0.npz",
+      "length": 34,
+      "seed": 2782,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.493420600891113,
+      "sha256": "2475b62f6a6dc5124eb290bb4f92d0282068bd21263841e547d92af03694fe82"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 2,
+      "file": "rec_4ce64258fe9171420614a22e_d0.npz",
+      "length": 57,
+      "seed": 6122,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.498219013214111,
+      "sha256": "671404d47a75eea9bf1eaf46a221853a812ef235b866313badbff41baa2d37d4"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 2,
+      "file": "rec_ba8a9812561ecf0224772a00_d0.npz",
+      "length": 65,
+      "seed": 2048,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.477959632873535,
+      "sha256": "15bd21bc8ebc9c8638e3b3e0b752ddd5b81aa49af61a7e9b07ab8366d2a5367d"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 2,
+      "file": "rec_4d2998a233360a0bfca43e3b_d0.npz",
+      "length": 110,
+      "seed": 3342,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.597683429718018,
+      "sha256": "c77e9213607594fb0f97f892cae0cd4819a1addc0a38bffed8fe73343f79d0a8"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 2,
+      "file": "rec_d751e10d5b09afe471f803a3_d0.npz",
+      "length": 109,
+      "seed": 2334,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.567378997802734,
+      "sha256": "4f05264583e2ed5edbe8bd32556e27a67320994da30007be931d3b5ac7ccc0ef"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 2,
+      "file": "s01_2a5a6aa2d62d5a23656dbf5f_d0.npz",
+      "length": 1028,
+      "seed": 2878,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.62308406829834,
+      "sha256": "547efb39c085642352093d80545b030ce4b6695521eeeff2021713d6fc1cf1bb"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 2,
+      "file": "rec_c3fcd7d4541ac4ee4cc86a55_d0.npz",
+      "length": 302,
+      "seed": 5278,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.650425434112549,
+      "sha256": "9ad85dcded01a9b03c355ed1d4068239cd7f0a635bd1e9013573ccef3be074f4"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 3,
+      "file": "bf137cb91b56f0ca2db7b0a8b6b56ceec7b0a5c863a38d235cc1c58cb6b388f8_1_20.npz",
+      "length": 44,
+      "seed": 2184,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.5715718269348145,
+      "sha256": "6271f267485b2d356dc58a241d131fe767462a0aa74bb3a436466d48e0b73c95"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 3,
+      "file": "094dd510fa2b0a90c0bd68bf8e2ca364f273ab15d120e17ae99c4eca29878ea5_144_163.npz",
+      "length": 163,
+      "seed": 2699,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.610048294067383,
+      "sha256": "2de07371b3ca9d710d99bed41912720b8deabb5d16841a6584e8e55ecb4de7d9"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 3,
+      "file": "dd6a1fd4c87a12954dc9317fc5193fa02b385b33a526b4ea7dd09cf803598176_1_75.npz",
+      "length": 447,
+      "seed": 2749,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.65960168838501,
+      "sha256": "bf5f77d684ed2c130377abf978722778863e0205f4dbfce6c25296020257feef"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 3,
+      "file": "f485bd7941d9634caad0364440beea3df8c880531e25aba813f64c5cef87fbca_1_51.npz",
+      "length": 57,
+      "seed": 2750,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.509594917297363,
+      "sha256": "c0d452def4ac3524a926b2e85ce10a26edf63973ec5cfaaa7e11e9bf070b265b"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 3,
+      "file": "7891ca16c8423fa32db7b99552b78d3492e419fec853ca14fc6e9804a2f41afa_1_219.npz",
+      "length": 638,
+      "seed": 2076,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.615260601043701,
+      "sha256": "2a39d0a4896c5dc5fe6bef9c64f9ec134703445df5bd1467b9ca492267aad62d"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 3,
+      "file": "f54becdfd3a9ec279ea9694f70d249ce39d0ecb61bd2c4fea2dce33371b9a9f6_100_289.npz",
+      "length": 224,
+      "seed": 2106,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.68547248840332,
+      "sha256": "7ad9a18381675729fafc8e0c030229836d7275bd43049e7944ec1e3cd1f7feba"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 3,
+      "file": "308e8ec40760f21f2a7abb23b4374b4a17d130ca423a08e8f23fc3458f5b9444_1_381.npz",
+      "length": 632,
+      "seed": 2114,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.682918548583984,
+      "sha256": "e797a741bf1465c58becdfc8c4bd8345c107057c194edae1ffb11a67fedb64a1"
+    },
+    {
+      "method": "ESM-IF1",
+      "task": 3,
+      "file": "25027713c75cdcb79c7466f7888adb41d7b2cdc1c0ceecd2c1de93dbc79b7a62_90_495.npz",
+      "length": 495,
+      "seed": 2685,
+      "frames": 250,
+      "max_adjacent_ca_A": 4.817368030548096,
+      "sha256": "bd956396621a6823692009f9d69c41093c69f72f016edff01d94d5a218d737cb"
+    }
+  ],
+  "scores": [
+    {
+      "file": "results/phase1/oracle/composition_prior_task2_lt40.json",
+      "targets": 8,
+      "sha256": "16e77602b9e931c5ef1e06c4f1f0ab7c17c1bb64eb1b862d8271dd07ff7c559c"
+    },
+    {
+      "file": "results/phase1/oracle/composition_prior_task2_lt30.json",
+      "targets": 8,
+      "sha256": "3e58cf66aa80acdbf1f814c8ba0449636fbfadd76a96306d9417376bbd05fb0d"
+    },
+    {
+      "file": "results/phase1/oracle/composition_prior_task3_lt40.json",
+      "targets": 8,
+      "sha256": "b7063e73b6e56207dfb01800f778d1ec1100af37b0054ad5b7ebd37d32698276"
+    },
+    {
+      "file": "results/phase1/oracle/composition_prior_task3_lt30.json",
+      "targets": 8,
+      "sha256": "534df8e6a6872c22960dd6d217a8d7e2a9cefb772ffccc7c64e4da531c9cf80d"
+    },
+    {
+      "file": "results/phase1/oracle/CA-ProteinMPNN_task2_lt40.json",
+      "targets": 8,
+      "sha256": "095411db1a1b798aa06fc7bd26664d061cb2f62813238acaf0798c72972c6efa"
+    },
+    {
+      "file": "results/phase1/oracle/CA-ProteinMPNN_task2_lt30.json",
+      "targets": 8,
+      "sha256": "06c76fd88eb5f6d016adc08ba2b4ecac12559ec136025fd7a9c48bec2508d2b2"
+    },
+    {
+      "file": "results/phase1/oracle/CA-ProteinMPNN_task3_lt40.json",
+      "targets": 8,
+      "sha256": "7d6911ff2eb906efd10ce26c40b869102f3d25aee40199cfbac72cd23bd0d2de"
+    },
+    {
+      "file": "results/phase1/oracle/CA-ProteinMPNN_task3_lt30.json",
+      "targets": 8,
+      "sha256": "beaf034c89fce75515b945056a7010f5b9a1f520d70eb31c4d63abcf75544e6a"
+    },
+    {
+      "file": "results/phase1/oracle/ESM-IF1_task2_lt40.json",
+      "targets": 8,
+      "sha256": "41883656ef659ed28a6c03ec6bde83c079e1eeadee91ee490606335c26c765c6"
+    },
+    {
+      "file": "results/phase1/oracle/ESM-IF1_task2_lt30.json",
+      "targets": 8,
+      "sha256": "9345f9cf6cfa792c1642f18df5370cbf4bc1a55fcf944ed3cc0f67bfc040969b"
+    },
+    {
+      "file": "results/phase1/oracle/ESM-IF1_task3_lt40.json",
+      "targets": 8,
+      "sha256": "52ad3b89b77b0d36a7fb2f3fa8ec1f3e016ddb270c141a1bc27ef353f5f43ea2"
+    },
+    {
+      "file": "results/phase1/oracle/ESM-IF1_task3_lt30.json",
+      "targets": 8,
+      "sha256": "51d388954b449d52b8a58c54901212a08b0c33f43280e87322ad4dc75b53b4ed"
+    }
+  ],
+  "full_stage1_complete": false
+}

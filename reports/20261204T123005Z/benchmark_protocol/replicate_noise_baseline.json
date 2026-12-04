@@ -1,0 +1,193 @@
+{
+  "frames_per_trajectory": 990,
+  "distance_sequence_separation_minimum": 3,
+  "by_length": {
+    "all": {
+      "proteins": 100,
+      "metrics": {
+        "rg_w1_A": {
+          "mean": 0.27257005657009903,
+          "median": 0.21899741541611967,
+          "parent_bootstrap_ci95": [
+            0.2438736228375386,
+            0.30394624357183125
+          ]
+        },
+        "ree_w1_A": {
+          "mean": 1.2751137151790184,
+          "median": 0.9940294674736219,
+          "parent_bootstrap_ci95": [
+            1.1268390269647066,
+            1.4368993353169461
+          ]
+        },
+        "distance_mean_mae_A": {
+          "mean": 0.38617260531482794,
+          "median": 0.33071231265712087,
+          "parent_bootstrap_ci95": [
+            0.34876107911166887,
+            0.4243929046919442
+          ]
+        },
+        "distance_variance_mae_A2": {
+          "mean": 6.347719463553786,
+          "median": 4.869036965883996,
+          "parent_bootstrap_ci95": [
+            5.454124954834828,
+            7.259522994196586
+          ]
+        }
+      }
+    },
+    "24-39": {
+      "proteins": 25,
+      "metrics": {
+        "rg_w1_A": {
+          "mean": 0.1628213945601518,
+          "median": 0.15580319391335687,
+          "parent_bootstrap_ci95": [
+            0.14219992875207346,
+            0.18440746474037625
+          ]
+        },
+        "ree_w1_A": {
+          "mean": 0.7385025850231827,
+          "median": 0.7347807296778643,
+          "parent_bootstrap_ci95": [
+            0.6588335315723007,
+            0.8261747218514656
+          ]
+        },
+        "distance_mean_mae_A": {
+          "mean": 0.22557973039244955,
+          "median": 0.21184886812035725,
+          "parent_bootstrap_ci95": [
+            0.19717611966949405,
+            0.258033599793491
+          ]
+        },
+        "distance_variance_mae_A2": {
+          "mean": 2.428152428720905,
+          "median": 2.1774724698589325,
+          "parent_bootstrap_ci95": [
+            2.1524369252870073,
+            2.685841277000326
+          ]
+        }
+      }
+    },
+    "40-59": {
+      "proteins": 25,
+      "metrics": {
+        "rg_w1_A": {
+          "mean": 0.21859937022067247,
+          "median": 0.19314830828505378,
+          "parent_bootstrap_ci95": [
+            0.1877860655692337,
+            0.24968538125858786
+          ]
+        },
+        "ree_w1_A": {
+          "mean": 0.9398829577960228,
+          "median": 0.8691399681568018,
+          "parent_bootstrap_ci95": [
+            0.8313207881322513,
+            1.0544157334008366
+          ]
+        },
+        "distance_mean_mae_A": {
+          "mean": 0.3195742613120743,
+          "median": 0.30896023639113157,
+          "parent_bootstrap_ci95": [
+            0.28186927086434604,
+            0.3592702306599073
+          ]
+        },
+        "distance_variance_mae_A2": {
+          "mean": 3.9501551125755907,
+          "median": 3.742694495482305,
+          "parent_bootstrap_ci95": [
+            3.4894855353916374,
+            4.468367879315926
+          ]
+        }
+      }
+    },
+    "60-89": {
+      "proteins": 25,
+      "metrics": {
+        "rg_w1_A": {
+          "mean": 0.3114215806716997,
+          "median": 0.286640834607638,
+          "parent_bootstrap_ci95": [
+            0.26267723616510114,
+            0.3665528203926864
+          ]
+        },
+        "ree_w1_A": {
+          "mean": 1.379773239984364,
+          "median": 1.15884282627753,
+          "parent_bootstrap_ci95": [
+            1.1753909761567323,
+            1.6132897326698896
+          ]
+        },
+        "distance_mean_mae_A": {
+          "mean": 0.43011448563611415,
+          "median": 0.3690325329438636,
+          "parent_bootstrap_ci95": [
+            0.3700747819609529,
+            0.50090900433109
+          ]
+        },
+        "distance_variance_mae_A2": {
+          "mean": 6.13478742388698,
+          "median": 6.524793634552987,
+          "parent_bootstrap_ci95": [
+            5.554660587734597,
+            6.665005076998903
+          ]
+        }
+      }
+    },
+    "90-149": {
+      "proteins": 25,
+      "metrics": {
+        "rg_w1_A": {
+          "mean": 0.39743788082787235,
+          "median": 0.3695320574191685,
+          "parent_bootstrap_ci95": [
+            0.32830525764584756,
+            0.46838080062194754
+          ]
+        },
+        "ree_w1_A": {
+          "mean": 2.042296077912505,
+          "median": 1.7390612565029937,
+          "parent_bootstrap_ci95": [
+            1.6534663852984097,
+            2.4423522745874986
+          ]
+        },
+        "distance_mean_mae_A": {
+          "mean": 0.5694219439186735,
+          "median": 0.5532326426589935,
+          "parent_bootstrap_ci95": [
+            0.48458462324764584,
+            0.660038402303734
+          ]
+        },
+        "distance_variance_mae_A2": {
+          "mean": 12.87778288903167,
+          "median": 12.473794934692721,
+          "parent_bootstrap_ci95": [
+            11.424679566743913,
+            14.498789071085332
+          ]
+        }
+      }
+    }
+  },
+  "variance_estimator": "Empirical population variance per trajectory, with no independence correction",
+  "interpretation": "Finite-trajectory discrepancy between two matched simulations; an empirical reference rather than a theoretical lower bound."
+}

@@ -1,5 +1,7 @@
 # RouseAtlas
 
+已完成实验与指标见 [2026-12-04 进度快照](reports/20261204T123005Z/README.md)：Stage 0 已验收，Stage 1 进行中，旗舰训练与消融尚未启动。快照包含双口径评分、覆盖率与验证凭据；完整逐靶子结果的 ModelScope 归档路径列在快照中。服务器脚本的执行说明见 [scripts/README.md](scripts/README.md)。
+
 IDR 系综与逆向设计的 PyTorch 研究代码（EB-IDR V4.5）。统一主干同时覆盖**正向构象系综预测**、**稀疏构象到未知序列逆向生成（BFN / MDLM / AR）**、**折叠结构域条件下的序列-构象-刚体位姿联合设计**（含四原子主链插件 `(N, CA, C, O)`），以及**第二阶段冻结表征探针（ALBATROSS / 平滑 nnPU）**。实验清单覆盖 V4.5 的六个正交架构开关，每行带稳定 ID 和执行模式（`forward` / `inverse` / `domain`）。
 
 | 任务 | 控制变量清单 | 全组合 | 当前能力 |

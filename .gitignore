@@ -5,3 +5,11 @@ runs/
 *.npz
 *.pt
 .DS_Store
+
+.cache/
+data/
+logs/
+results/
+tmp/
+
+external/

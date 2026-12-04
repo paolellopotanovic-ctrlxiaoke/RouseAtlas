@@ -1,0 +1,14 @@
+{
+  "status": "complete",
+  "samples": 135542,
+  "unique_views": 116355,
+  "dim": 640,
+  "manifests": [
+    "manifest_unified.csv",
+    "task4_probes/albatross/manifest_40pct.csv",
+    "task4_probes/disprot_pu/manifest_40pct.csv"
+  ],
+  "finite_and_shape_checked": true,
+  "unknown_positions_zero": true,
+  "elapsed_s": 119.57710001524538
+}

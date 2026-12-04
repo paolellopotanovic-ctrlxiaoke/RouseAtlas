@@ -214,6 +214,9 @@ class EnsemblePosterior(nn.Module):
         if cfg.sequence not in {"fixed", "BFN", "MDLM", "AR"}:
             raise ValueError(f"Unsupported sequence mode {cfg.sequence}")
         self.cfg = cfg
+        # Runtime execution policy, not an architecture or checkpoint parameter.
+        self.activation_checkpoint_threshold = 640
+        self.domain_activation_checkpoint_threshold = 384
         d = cfg.width
         self.seq = nn.Linear(20, d, bias=False)
         self.source = nn.Embedding(4, d)
@@ -255,6 +258,11 @@ class EnsemblePosterior(nn.Module):
         self.anchor_strength = nn.Parameter(torch.tensor(0.0))
         self.disp_scale = nn.Parameter(torch.tensor(4.0))
         self.stats = nn.Sequential(nn.RMSNorm(d), nn.Linear(d, 2), nn.Softplus())
+
+    def use_fullchain_checkpoint(self, length, has_domain):
+        threshold = (self.domain_activation_checkpoint_threshold if has_domain
+                     else self.activation_checkpoint_threshold)
+        return self.training and torch.is_grad_enabled() and length > threshold
 
     def anchor_gate(self, node, pair):
         mass = pair[..., 59].float()
@@ -302,6 +310,7 @@ class EnsemblePosterior(nn.Module):
         bb_obs=None,
         return_aux=False,
         plm_feat=None,
+        memory_has_domain=None,
     ):
         node, pair = observation
         if seq_state is None:
@@ -362,7 +371,7 @@ class EnsemblePosterior(nn.Module):
         aux_outputs = []
         p_curr = p
         phys_prev = torch.zeros_like(z)
-        for _ in range(self.cfg.loops):
+        def recycle(h, z, curr, micro, p_curr, phys_prev):
             with torch.autocast(curr.device.type, enabled=False):
                 delta = (curr[:, ix] - curr[:, :, None]) * valid[None, :, :, None]
                 length = delta.square().sum(-1).clamp_min(1e-8).sqrt()
@@ -417,7 +426,22 @@ class EnsemblePosterior(nn.Module):
                     bool(domain["pose_clamped"]),
                 )
             bb_pred = reconstruct_backbone(curr, self.bb_quat(micro)) if self.cfg.backbone else None
-            outputs.append((curr, self.stats(z).float()))
+            return h, z, curr, micro, p_curr, phys_prev, self.stats(z).float(), seq_logits, bb_pred
+
+        has_domain = (domain is not None and bool((domain["region_id"] > 0).any())
+                      if memory_has_domain is None else memory_has_domain)
+        memory_saving = self.use_fullchain_checkpoint(n, has_domain)
+        for _ in range(self.cfg.loops):
+            if memory_saving:
+                # Save only recycle boundary tensors on host; recompute operations
+                # inside each recycle during backward. Full chain and graph retained.
+                with torch.autograd.graph.save_on_cpu(pin_memory=False):
+                    values = checkpoint(recycle, h, z, curr, micro, p_curr, phys_prev,
+                                        use_reentrant=False)
+            else:
+                values = recycle(h, z, curr, micro, p_curr, phys_prev)
+            h, z, curr, micro, p_curr, phys_prev, stats, seq_logits, bb_pred = values
+            outputs.append((curr, stats))
             aux_outputs.append({"seq_logits": seq_logits, "bb_coords": bb_pred, "h": h})
         if return_features:
             with torch.autocast(curr.device.type, enabled=False):

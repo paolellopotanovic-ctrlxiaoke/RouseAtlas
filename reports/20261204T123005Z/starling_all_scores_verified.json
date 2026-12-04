@@ -1,0 +1,42 @@
+{
+  "status": "verified_scores_and_coverage",
+  "updated_unix": 1796360510.1999898,
+  "method": "STARLING",
+  "views": {
+    "task1": {
+      "lt40": {
+        "samples": 4016,
+        "score_sha256": "eadc00250d94c2928c44eacdef3c491f1a35cf5ffcb6ccd3c7e251ce6369fc4d"
+      },
+      "lt30": {
+        "samples": 2416,
+        "score_sha256": "d61f55be7967595b56c33c78fb7551345f165af05a6d0046d710f31d0dee42af"
+      }
+    },
+    "task3_alphaflex": {
+      "lt40": {
+        "samples": 609,
+        "score_sha256": "ad80dbba87f33d00a692bf509afbff282f4b6260aa9dbe5d05c8cac4a8c5e3ad"
+      },
+      "lt30": {
+        "samples": 115,
+        "score_sha256": "3fbedd91febc317f3eab169386634795a3935981b9efdc7cfc7ad794b588005f"
+      }
+    },
+    "tier1_allatom": {
+      "lt40": {
+        "samples": 1833,
+        "score_sha256": "cbc67ae7a5f28554d1b8f37b96e83b83e2ef8b2c333dd91948fc5488147c6f26"
+      },
+      "lt30": {
+        "samples": 1135,
+        "score_sha256": "626ee6f24301829717ed278c07050be4d49434b4b6f63c3bf24fa12f10cab7fa"
+      }
+    }
+  },
+  "replicate_proteins": 100,
+  "ped_ensembles": 8,
+  "saxs_supported": 64,
+  "saxs_unsupported_over380": 11,
+  "full_stage1_complete": false
+}

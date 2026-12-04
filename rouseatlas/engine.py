@@ -33,6 +33,9 @@ def predict(
     ctx = torch.autocast("cuda", dtype=torch.bfloat16) if xt.is_cuda else nullcontext()
     seq = s["seq_target"] if seq_override is None else seq_override
     dom = (s if "template" in s else None) if domain is False else domain
+    memory_args = {}
+    if hasattr(model, "use_fullchain_checkpoint") and "region_id" in s:
+        memory_args["memory_has_domain"] = bool((s["region_id"] > 0).any())
     with ctx:
         return model(
             seq,
@@ -45,6 +48,7 @@ def predict(
             bb_obs=bb_obs,
             return_aux=return_aux,
             plm_feat=plm_feat,
+            **memory_args,
         )
 
 

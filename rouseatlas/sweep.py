@@ -76,6 +76,8 @@ def main():
     p.add_argument("--surface-dim", type=int, default=0)
     p.add_argument("--grad-accum", type=int, default=16)
     p.add_argument("--workers", type=int, default=2)
+    p.add_argument("--train-window", type=int, default=0)
+    p.add_argument("--window-overlap", type=int, default=128)
     p.add_argument("--warmup-steps", type=int, default=10)
     p.add_argument("--patience", type=int, default=5)
     p.add_argument("--valid-every", type=int, default=50)
@@ -165,8 +167,8 @@ def main():
         done_marker = folder / ("test_lt30.jsonl" if args.lt30_eval else "test.jsonl")
         if args.resume and done_marker.is_file() and done_marker.stat().st_size > 0:
             return
-        if args.resume and folder.exists() and not (folder / "model.pt").is_file():
-            shutil.rmtree(folder)
+        if args.resume and folder.exists() and not (folder / "model.pt").is_file() and not (folder / "latest.pt").is_file():
+            raise RuntimeError(f"Incomplete run has no optimizer checkpoint: {folder}")
         dev = dev_pool.get()
         try:
             common = [
@@ -182,7 +184,11 @@ def main():
             plm_args = (
                 ["--plm-cache", str(args.plm_cache)] if args.plm_cache is not None else []
             )
-            if not (args.resume and (folder / "model.pt").is_file()):
+            complete = False
+            if args.resume and (folder / "run.json").is_file():
+                record = json.loads((folder / "run.json").read_text())
+                complete = record.get("training_complete", False)
+            if not (args.resume and complete and (folder / "model.pt").is_file()):
                 subprocess.run(
                     cmd
                     + [
@@ -195,6 +201,10 @@ def main():
                         str(args.grad_accum),
                         "--workers",
                         str(args.workers),
+                        "--train-window",
+                        str(args.train_window),
+                        "--window-overlap",
+                        str(args.window_overlap),
                         "--warmup-steps",
                         str(args.warmup_steps),
                         "--patience",
@@ -215,6 +225,7 @@ def main():
                         str(kobs),
                     ]
                     + (["--fixed-steps"] if fixed_steps else [])
+                    + (["--resume"] if args.resume and (folder / "latest.pt").is_file() else [])
                     + (
                         ["--init-checkpoint", str(args.init_checkpoint)]
                         if args.init_checkpoint

@@ -1,0 +1,141 @@
+{
+  "status": "verified_exact_frozen_views_and_scores",
+  "updated_unix": 1796369693.4776433,
+  "method": "CA-ProteinMPNN",
+  "complete_trajectories": 16,
+  "repaired_task2_trajectories": 8,
+  "target_view_protocol": "frozen_filename_v1",
+  "trajectories": [
+    {
+      "task": 2,
+      "file": "rec_80ab644a8e15fce47038c9eb_d0.npz",
+      "length": 46,
+      "seed": 3232,
+      "sha256": "49cb1ac8c2502aabb5bdce921cc9a758bbbf61f2193db358b7ea819a00957434"
+    },
+    {
+      "task": 2,
+      "file": "rec_da15ba032c4043f7df622d14_d0.npz",
+      "length": 34,
+      "seed": 2782,
+      "sha256": "54286504b93012c83beec0808152e3e8feecca969e1f5a11aaae983013dba2fe"
+    },
+    {
+      "task": 2,
+      "file": "rec_4ce64258fe9171420614a22e_d0.npz",
+      "length": 57,
+      "seed": 6122,
+      "sha256": "21a093b8dbfe44b47ec3ac62b7ddfde844631f29c32799e3da1b89d60f554285"
+    },
+    {
+      "task": 2,
+      "file": "rec_ba8a9812561ecf0224772a00_d0.npz",
+      "length": 65,
+      "seed": 2048,
+      "sha256": "8108030849a36f6cc889897f762d3ac5d7966207e11d0a2d2989478b4e3948df"
+    },
+    {
+      "task": 2,
+      "file": "rec_4d2998a233360a0bfca43e3b_d0.npz",
+      "length": 110,
+      "seed": 3342,
+      "sha256": "c5899f8cb96040f1103e53c3f8e2ecbd961930571e49226c0bf0b2c2d1af2d70"
+    },
+    {
+      "task": 2,
+      "file": "rec_d751e10d5b09afe471f803a3_d0.npz",
+      "length": 109,
+      "seed": 2334,
+      "sha256": "79cd062de2b0c723fdeb02a5235634d7d6be65a4df226fd854903ef86751353a"
+    },
+    {
+      "task": 2,
+      "file": "s01_2a5a6aa2d62d5a23656dbf5f_d0.npz",
+      "length": 1028,
+      "seed": 2878,
+      "sha256": "57cae8723f5443b59889bc1a8e7c7348638c2a262803bfc723b6e1fca0aa99db"
+    },
+    {
+      "task": 2,
+      "file": "rec_c3fcd7d4541ac4ee4cc86a55_d0.npz",
+      "length": 302,
+      "seed": 5278,
+      "sha256": "b167259101f08dbc44ccdd28b1026cd00899ce8957b0a6e6f251ded2087f989b"
+    },
+    {
+      "task": 3,
+      "file": "bf137cb91b56f0ca2db7b0a8b6b56ceec7b0a5c863a38d235cc1c58cb6b388f8_1_20.npz",
+      "length": 44,
+      "seed": 2184,
+      "sha256": "fafb5e3ab76cb0a71211ba04ceadd90851577c963ccf2079dc3c459e6620eeb6"
+    },
+    {
+      "task": 3,
+      "file": "094dd510fa2b0a90c0bd68bf8e2ca364f273ab15d120e17ae99c4eca29878ea5_144_163.npz",
+      "length": 163,
+      "seed": 2699,
+      "sha256": "12129179efd2c8c1c6d5a9d09dbe006bfe62c44c4fc3b5e1a726dfbfef1e6a88"
+    },
+    {
+      "task": 3,
+      "file": "dd6a1fd4c87a12954dc9317fc5193fa02b385b33a526b4ea7dd09cf803598176_1_75.npz",
+      "length": 447,
+      "seed": 2749,
+      "sha256": "6ff662f4e503abf75c0116882f2e53e41fb4ed2eda144a705d2f76fbf42258ab"
+    },
+    {
+      "task": 3,
+      "file": "f485bd7941d9634caad0364440beea3df8c880531e25aba813f64c5cef87fbca_1_51.npz",
+      "length": 57,
+      "seed": 2750,
+      "sha256": "12e5152bcc6beecff97479cd6160cada09885807e72de74ad361dca4c27c2e9a"
+    },
+    {
+      "task": 3,
+      "file": "7891ca16c8423fa32db7b99552b78d3492e419fec853ca14fc6e9804a2f41afa_1_219.npz",
+      "length": 638,
+      "seed": 2076,
+      "sha256": "1ae1f6d81a905a91fa57cd8b6ac452beab50fc614e8fcca4e3a96fea94736f9a"
+    },
+    {
+      "task": 3,
+      "file": "f54becdfd3a9ec279ea9694f70d249ce39d0ecb61bd2c4fea2dce33371b9a9f6_100_289.npz",
+      "length": 224,
+      "seed": 2106,
+      "sha256": "82cd0e29691c1c4af6d200b871fd4e675b07bb9c1842d66985ed8d3c7c1587e2"
+    },
+    {
+      "task": 3,
+      "file": "308e8ec40760f21f2a7abb23b4374b4a17d130ca423a08e8f23fc3458f5b9444_1_381.npz",
+      "length": 632,
+      "seed": 2114,
+      "sha256": "fb3534b9e98186c9cd40e62a265ec0c69cd4a975cd2260839ce2ce6edae796de"
+    },
+    {
+      "task": 3,
+      "file": "25027713c75cdcb79c7466f7888adb41d7b2cdc1c0ceecd2c1de93dbc79b7a62_90_495.npz",
+      "length": 495,
+      "seed": 2685,
+      "sha256": "6b873cdc822d2c1db6349679d6af364977f70fc059c153aedd688a000f79bd00"
+    }
+  ],
+  "scores": {
+    "task2_lt40": {
+      "targets": 8,
+      "sha256": "095411db1a1b798aa06fc7bd26664d061cb2f62813238acaf0798c72972c6efa"
+    },
+    "task2_lt30": {
+      "targets": 8,
+      "sha256": "06c76fd88eb5f6d016adc08ba2b4ecac12559ec136025fd7a9c48bec2508d2b2"
+    },
+    "task3_lt40": {
+      "targets": 8,
+      "sha256": "7d6911ff2eb906efd10ce26c40b869102f3d25aee40199cfbac72cd23bd0d2de"
+    },
+    "task3_lt30": {
+      "targets": 8,
+      "sha256": "beaf034c89fce75515b945056a7010f5b9a1f520d70eb31c4d63abcf75544e6a"
+    }
+  },
+  "full_stage1_complete": false
+}

@@ -1,0 +1,38 @@
+{
+  "status": "profiled_not_applied",
+  "physical_gpu": 1,
+  "dtype": "float32",
+  "dt": 0.005,
+  "microbatch": 4,
+  "slots": 8,
+  "source_sha256": "35d01fd41058f82ccf8c30572d3aae3155e9dbf7dc5c42d506e9db423bec4349",
+  "targets": [
+    {
+      "file": "rec_6f3a86d8a20eb38081e35df0_d1.npz",
+      "length": 64,
+      "seed": 2989,
+      "sequential_s": 14.390684817917645,
+      "sequential_peak_GiB": 1.4894208908081055,
+      "concurrent_s": 10.675980320200324,
+      "concurrent_peak_GiB": 1.7592310905456543,
+      "baseline_vs_saved_max_abs_A": 0.0,
+      "concurrent_vs_baseline_max_abs_A": 0.0,
+      "concurrent_vs_baseline_rms_A": 0.0,
+      "speedup": 1.3479497326056908
+    },
+    {
+      "file": "rec_45d409fde18675a41adee0db_d0.npz",
+      "length": 370,
+      "seed": 3002,
+      "sequential_s": 49.767388209700584,
+      "sequential_peak_GiB": 9.631754398345947,
+      "concurrent_s": 45.34281533025205,
+      "concurrent_peak_GiB": 14.894118309020996,
+      "baseline_vs_saved_max_abs_A": 0.0,
+      "concurrent_vs_baseline_max_abs_A": 0.0,
+      "concurrent_vs_baseline_rms_A": 0.0,
+      "speedup": 1.0975804622457248
+    }
+  ],
+  "updated_unix": 1796370240.137395
+}

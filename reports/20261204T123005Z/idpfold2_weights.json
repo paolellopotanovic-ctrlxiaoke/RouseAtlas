@@ -1,0 +1,11 @@
+{
+  "status": "verified",
+  "repo_type": "dataset",
+  "repo_id": "xinshixiaojie/idr",
+  "remote_path": "weights/IDPFold2/IDPFold2_ema_0.999_260114.pth",
+  "revision": "fcc386fedcc7c84a96b152b5cb608decbad25783",
+  "local_path": "/inspire/ssd/project/sais-lifescience/public/wendiproject/idr/RouseAtlas/.cache/models/IDPFold2/IDPFold2_ema_0.999_260114.pth",
+  "bytes": 1318254672,
+  "sha256": "97d158a069336f26c774e2e814d9becdfedbad5c2de33a819881eadfedb856ce",
+  "official_md5": "2b17b791758aa71e434a5d5f71bb6ce1"
+}

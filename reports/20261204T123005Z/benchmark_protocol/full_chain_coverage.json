@@ -1,0 +1,34 @@
+{
+  "task1_lt40": {
+    "total": 4204,
+    "STARLING_supported_full_chain": 4016
+  },
+  "task1_lt30": {
+    "total": 2522,
+    "STARLING_supported_full_chain": 2416
+  },
+  "task2_lt40": {
+    "total": 4204,
+    "STARLING_supported_full_chain": 4016
+  },
+  "task2_lt30": {
+    "total": 2522,
+    "STARLING_supported_full_chain": 2416
+  },
+  "task3_alphaflex_lt40": {
+    "total": 778,
+    "STARLING_supported_full_chain": 609
+  },
+  "task3_alphaflex_lt30": {
+    "total": 155,
+    "STARLING_supported_full_chain": 115
+  },
+  "tier1_allatom_lt40": {
+    "total": 1833,
+    "STARLING_supported_full_chain": 1833
+  },
+  "tier1_allatom_lt30": {
+    "total": 1135,
+    "STARLING_supported_full_chain": 1135
+  }
+}

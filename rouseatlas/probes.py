@@ -59,7 +59,9 @@ def fit_linear_probe(sets, test_groups, task, prior, epochs, seed, patience=10):
         return torch.cat(x), torch.cat(y)
 
     train, y = stack("train")
-    probe = torch.nn.Linear(train.size(-1), y.size(-1)).cpu()
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(seed)
+        probe = torch.nn.Linear(train.size(-1), y.size(-1)).cpu()
     optimizer = torch.optim.AdamW(probe.parameters(), lr=1e-3)
     if epochs < 1 or patience < 1:
         raise ValueError("Positive epochs and patience required")
@@ -119,7 +121,8 @@ def fit_linear_probe(sets, test_groups, task, prior, epochs, seed, patience=10):
                 positive_vs_unlabeled_average_precision=ap,
             )
     result.update(
-        best_epoch=best_epoch, validation_loss=best_loss, observation_frames=0
+        best_epoch=best_epoch, validation_loss=best_loss, observation_frames=0,
+        seed=seed, initialization_protocol="seeded_cpu_linear_v1"
     )
     return probe, result
 
